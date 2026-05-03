@@ -4,12 +4,12 @@
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=uUkx-lRxLjc" target="_blank"><img src="https://img.shields.io/badge/🎥 Video%20Tutorial-EA4C89" alt="Video Tutorial"></a>
-  <a href="https://github.com/AIDC-AI/AI Video Tool/releases" target="_blank"><img src="https://img.shields.io/badge/📦 Windows-50C878" alt="Windows Package"></a>
-  <a href="https://aidc-ai.github.io/AI Video Tool" target="_blank"><img src="https://img.shields.io/badge/📘 Documentation-4A90E2" alt="Documentation"></a>
-  <a href="https://github.com/AIDC-AI/AI Video Tool/stargazers"><img src="https://img.shields.io/github/stars/AIDC-AI/AI Video Tool.svg" alt="Stargazers"></a>
-  <a href="https://github.com/AIDC-AI/AI Video Tool/issues"><img src="https://img.shields.io/github/issues/AIDC-AI/AI Video Tool.svg" alt="Issues"></a>
-  <a href="https://github.com/AIDC-AI/AI Video Tool/network/members"><img src="https://img.shields.io/github/forks/AIDC-AI/AI Video Tool.svg" alt="Forks"></a>
-  <a href="https://github.com/AIDC-AI/AI Video Tool/blob/main/LICENSE"><img src="https://img.shields.io/github/license/AIDC-AI/AI Video Tool.svg" alt="License"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/releases" target="_blank"><img src="https://img.shields.io/badge/📦 Windows-50C878" alt="Windows Package"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool" target="_blank"><img src="https://img.shields.io/badge/📘 Documentation-4A90E2" alt="Documentation"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/stargazers"><img src="https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool.svg" alt="Stargazers"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues"><img src="https://img.shields.io/github/issues/whitelotusvnmedia-stack/ai-video-tool.svg" alt="Issues"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/network/members"><img src="https://img.shields.io/github/forks/whitelotusvnmedia-stack/ai-video-tool.svg" alt="Forks"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE"><img src="https://img.shields.io/github/license/whitelotusvnmedia-stack/ai-video-tool.svg" alt="License"></a>
 </p>
 
 https://github.com/user-attachments/assets/a42e7457-fcc8-40da-83fc-784c45a8b95d
@@ -179,7 +179,7 @@ Here are actual cases generated using AI Video Tool, showcasing video effects wi
 
 **No need to install Python, uv, or ffmpeg - ready to use out of the box!**
 
-👉 **[Download Windows All-in-One Package](https://github.com/AIDC-AI/AI Video Tool/releases/latest)**
+👉 **[Download Windows All-in-One Package](https://github.com/whitelotusvnmedia-stack/ai-video-tool/releases/latest)**
 
 1. Download the latest Windows All-in-One Package and extract it
 2. Double-click `start.bat` to launch the Web interface
@@ -226,7 +226,7 @@ After installation, run `ffmpeg -version` in the terminal to verify successful i
 #### Step 1: Clone Project
 
 ```bash
-git clone https://github.com/AIDC-AI/AI Video Tool.git
+git clone https://github.com/whitelotusvnmedia-stack/ai-video-tool.git
 cd AI Video Tool
 ```
 
@@ -350,7 +350,7 @@ Determines video layout and design.
 - Select template from dropdown menu, displayed grouped by dimension (portrait/landscape/square)
 - Click "Preview Template" to test effect with custom parameters
 - If you know HTML, you can create your own templates in the `templates/` folder
-- 🔗 [View All Template Previews](https://aidc-ai.github.io/AI Video Tool/user-guide/templates/#built-in-template-preview)
+- 🔗 [View All Template Previews](https://github.com/whitelotusvnmedia-stack/ai-video-tool/user-guide/templates/#built-in-template-preview)
 
 
 ### 🎬 Generate Video (Right Column)
@@ -416,8 +416,8 @@ Scan the QR codes below to join our communities for latest updates and technical
 
 ## 📢 Feedback and Support
 
-- 🐛 **Encountered Issues**: Submit [Issue](https://github.com/AIDC-AI/AI Video Tool/issues)
-- 💡 **Feature Suggestions**: Submit [Feature Request](https://github.com/AIDC-AI/AI Video Tool/issues)
+- 🐛 **Encountered Issues**: Submit [Issue](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
+- 💡 **Feature Suggestions**: Submit [Feature Request](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
 - ⭐ **Give a Star**: If this project helps you, feel free to give a Star for support!
 
 
@@ -428,5 +428,5 @@ This project is released under the Apache License 2.0. For details, please see t
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=AIDC-AI/AI Video Tool&type=Date)](https://star-history.com/#AIDC-AI/AI Video Tool&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=whitelotusvnmedia-stack/ai-video-tool&type=Date)](https://star-history.com/#whitelotusvnmedia-stack/ai-video-tool&Date)
 
