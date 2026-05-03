@@ -9,6 +9,7 @@ from ai_video_tool.agents.script_agent import ScriptAgent, ScriptOptions
 from ai_video_tool.config import AppConfig
 from ai_video_tool.models import Scene
 from ai_video_tool.pipeline import VideoPipeline
+from ai_video_tool.ui.project_sidebar import write_project_status
 
 
 class ScriptSplitWorker(QObject):
@@ -63,6 +64,8 @@ class PipelineWorker(QObject):
 
     # ------------------------------------------------------------------
     def run(self) -> None:
+        ws = self.config.output_dir / VideoPipeline._slugify(self.title)
+        write_project_status(ws, "running", f"mode={self.mode}")
         try:
             # Inject log_fn into Gemini client so retries/key-rotation surface in UI.
             pipeline = VideoPipeline(self.config, self.script_options)
@@ -115,11 +118,18 @@ class PipelineWorker(QObject):
             for s in project.scenes:
                 self.scene_updated.emit(s.index)
             self.log.emit("ok", f"Hoàn tất → {project.final_video}")
+            write_project_status(
+                project.workspace,
+                "ok",
+                f"{len(project.scenes)} cảnh • {self.mode}",
+            )
             self.finished.emit(project)
 
         except Exception:  # noqa: BLE001
             tb = traceback.format_exc()
-            self.log.emit("error", tb.splitlines()[-1] if tb.splitlines() else "Unknown error")
+            last = tb.splitlines()[-1] if tb.splitlines() else "Unknown error"
+            self.log.emit("error", last)
+            write_project_status(ws, "failed", last[:140])
             self.failed.emit(tb)
 
 

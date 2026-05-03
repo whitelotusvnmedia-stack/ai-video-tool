@@ -1,6 +1,7 @@
 """Main application window — Hybrid (Fast + Design) layout."""
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QThread, QUrl
@@ -33,6 +34,7 @@ from ai_video_tool.models import Project, Scene
 from ai_video_tool.settings import UserSettings
 from ai_video_tool.ui.ai_settings_dialog import AISettingsDialog
 from ai_video_tool.ui.log_panel import LogPanel
+from ai_video_tool.ui.project_sidebar import ProjectSidebar
 from ai_video_tool.ui.scene_card import SceneCard
 from ai_video_tool.ui.stage_strip import StageStrip
 from ai_video_tool.ui.workers import PipelineWorker, ScriptSplitWorker, run_in_thread
@@ -99,22 +101,34 @@ class MainWindow(QMainWindow):
         self.run_button.clicked.connect(self.on_run_clicked)
         h_layout.addWidget(self.run_button)
 
+        self.cancel_button = QPushButton("⏹ Huỷ")
+        self.cancel_button.setMinimumWidth(80)
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self.on_cancel_clicked)
+        h_layout.addWidget(self.cancel_button)
+
         # --- Stage strip (B2 → B7) ------------------------------------------
         self.stage_strip = StageStrip()
 
         # --- Body splitter --------------------------------------------------
+        self.project_sidebar = ProjectSidebar(self.config.output_dir)
+        self.project_sidebar.setMinimumWidth(220)
+        self.project_sidebar.setMaximumWidth(320)
+        self.project_sidebar.project_selected.connect(self._on_project_selected)
         sidebar = self._build_sidebar()
         center = self._build_center()
         right = self._build_video_pane()
 
         body_split = QSplitter(Qt.Orientation.Horizontal)
+        body_split.addWidget(self.project_sidebar)
         body_split.addWidget(sidebar)
         body_split.addWidget(center)
         body_split.addWidget(right)
         body_split.setStretchFactor(0, 0)
-        body_split.setStretchFactor(1, 1)
-        body_split.setStretchFactor(2, 0)
-        body_split.setSizes([280, 880, 420])
+        body_split.setStretchFactor(1, 0)
+        body_split.setStretchFactor(2, 1)
+        body_split.setStretchFactor(3, 0)
+        body_split.setSizes([240, 280, 760, 420])
 
         root = QWidget()
         root_layout = QVBoxLayout(root)
@@ -455,6 +469,7 @@ class MainWindow(QMainWindow):
 
         self.run_button.setEnabled(False)
         self.split_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
         self.progress.setValue(0)
         self.status_label.setText("Bắt đầu pipeline…")
         self.stage_strip.reset(design=(mode == "design"))
@@ -503,7 +518,9 @@ class MainWindow(QMainWindow):
         self.project = project
         self.run_button.setEnabled(True)
         self.split_button.setEnabled(True)
+        self.cancel_button.setEnabled(False)
         self.progress.setValue(1000)
+        self.project_sidebar.refresh()
         self.status_label.setText(f"✔ Xong: {project.final_video}")
         if project.final_video and Path(project.final_video).exists():
             self.media_player.setSource(QUrl.fromLocalFile(str(project.final_video)))
@@ -516,8 +533,32 @@ class MainWindow(QMainWindow):
     def _on_pipeline_failed(self, err: str) -> None:
         self.run_button.setEnabled(True)
         self.split_button.setEnabled(True)
+        self.cancel_button.setEnabled(False)
         self.status_label.setText("Lỗi pipeline.")
+        self.project_sidebar.refresh()
         QMessageBox.critical(self, "Pipeline failed", err)
+
+    def on_cancel_clicked(self) -> None:
+        worker = getattr(self, "_pipeline_worker", None)
+        if worker is None:
+            return
+        with contextlib.suppress(RuntimeError, AttributeError):
+            worker.cancel()
+        self.log_panel.append("warn", "⏹ Đã yêu cầu huỷ — sẽ dừng sau bước hiện tại.")
+        self.status_label.setText("Đang huỷ…")
+        self.cancel_button.setEnabled(False)
+
+    def _on_project_selected(self, path: Path) -> None:
+        # Try to load the most recent .mp4 from the selected project workspace.
+        mp4s = sorted(path.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not mp4s:
+            self.log_panel.append("warn", f"Project {path.name}: chưa có video.")
+            return
+        target = mp4s[0]
+        self.media_player.setSource(QUrl.fromLocalFile(str(target)))
+        self.video_path_label.setText(str(target))
+        self.open_folder_button.setEnabled(True)
+        self.log_panel.append("info", f"Đã chọn project: {path.name}")
 
     # ------------------------------------------------------------------
     def on_play_pause(self) -> None:
