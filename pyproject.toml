@@ -1,0 +1,89 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-video-tool"
+version = "0.1.0"
+description = "Faceless content automation system for YouTube Shorts/TikTok with PyQt6 UI, Multi-Agent processing, and FFmpeg rendering."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "AI Video Tool Contributors" }]
+keywords = ["video", "automation", "tiktok", "youtube-shorts", "tts", "ffmpeg", "pyqt6"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Video",
+]
+
+dependencies = [
+    "PyQt6>=6.6",
+    "requests>=2.31",
+    "Pillow>=10.0",
+    "gTTS>=2.5",
+    "edge-tts>=6.1",
+    "python-dotenv>=1.0",
+    "pydantic>=2.5",
+    "underthesea>=6.7; platform_system != 'Windows'",
+    "regex>=2023.10",
+]
+
+[project.optional-dependencies]
+whisper = ["faster-whisper>=1.0"]
+elevenlabs = ["elevenlabs>=1.0"]
+dev = [
+    "pytest>=7.4",
+    "pytest-qt>=4.4",
+    "ruff>=0.4",
+    "mypy>=1.8",
+    "types-requests",
+]
+all = [
+    "ai-video-tool[whisper,elevenlabs,dev]",
+]
+
+[project.scripts]
+ai-video-tool = "ai_video_tool.__main__:main"
+ai-video-tool-cli = "ai_video_tool.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/whitelotusvnmedia-stack/ai-video-tool"
+Issues = "https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ai_video_tool = ["assets/**/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RET"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B", "N"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = false
+ignore_missing_imports = true
+warn_unused_ignores = true
+files = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
