@@ -34,12 +34,24 @@ class AppConfig:
     elevenlabs_voice_id: str = field(
         default_factory=lambda: _env("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
     )
+    gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
+    gemini_model: str = field(
+        default_factory=lambda: _env("GEMINI_MODEL", "gemini-flash-latest")
+    )
+
+    # Render mode: "fast" (Pexels + zoompan) or "design" (Gemini HTML + Playwright)
+    render_mode: str = field(default_factory=lambda: _env("RENDER_MODE", "fast"))
 
     # Provider selection
     tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "gtts"))
     tts_lang: str = field(default_factory=lambda: _env("TTS_LANG", "vi"))
     image_provider: str = field(default_factory=lambda: _env("IMAGE_PROVIDER", "pexels"))
     local_image_dir: str = field(default_factory=lambda: _env("LOCAL_IMAGE_DIR"))
+
+    # BGM (optional background music for Design mode mix)
+    bgm_path: str = field(default_factory=lambda: _env("BGM_PATH"))
+    logo_path: str = field(default_factory=lambda: _env("LOGO_PATH"))
+    xfade_duration: float = 0.5  # seconds of crossfade between clips
 
     # Whisper (word-level subtitles)
     whisper_model: str = field(default_factory=lambda: _env("WHISPER_MODEL", "base"))
@@ -70,6 +82,9 @@ class AppConfig:
 
     def has_elevenlabs(self) -> bool:
         return bool(self.elevenlabs_api_key)
+
+    def has_gemini(self) -> bool:
+        return bool(self.gemini_api_key)
 
 
 _GLOBAL_CONFIG: AppConfig | None = None

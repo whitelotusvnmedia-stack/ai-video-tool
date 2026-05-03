@@ -174,3 +174,69 @@ class FFmpegEngine:
         s = str(p.resolve())
         # Backslashes and special chars must be escaped for the filtergraph parser.
         return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+
+    # -------------------------------------------------------------------
+    # Concat-only — used by Design mode (per-scene clips are pre-rendered)
+    # -------------------------------------------------------------------
+    def concat_only(self, project: Project, output_path: Path) -> Path:
+        return self.concat_scenes(project, output_path)
+
+    # -------------------------------------------------------------------
+    # Optional: BGM + Logo overlay (B7 — Mix)
+    # -------------------------------------------------------------------
+    def apply_bgm_and_logo(
+        self,
+        in_video: Path,
+        out_video: Path,
+        config: AppConfig,
+    ) -> Path:
+        """Mix optional background music + overlay an optional logo.
+
+        - BGM: looped + volume-reduced + ducked under voice via amix.
+        - Logo: top-right corner, ~12% width, 80% opacity.
+        """
+        cmd: list[str] = [ffmpeg_path(), "-y", "-i", str(in_video)]
+        filter_parts: list[str] = []
+        last_v = "0:v"
+        last_a = "0:a"
+
+        if config.bgm_path and Path(config.bgm_path).exists():
+            cmd += ["-stream_loop", "-1", "-i", str(config.bgm_path)]
+            bgm_idx = len([a for a in cmd if a == "-i"]) - 1
+            vol = max(0.05, min(1.0, config.background_music_volume))
+            filter_parts.append(
+                f"[{bgm_idx}:a]volume={vol},aloop=loop=-1:size=2e9[bgm];"
+                f"[{last_a}][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+            )
+            last_a = "aout"
+
+        if config.logo_path and Path(config.logo_path).exists():
+            cmd += ["-i", str(config.logo_path)]
+            logo_idx = len([a for a in cmd if a == "-i"]) - 1
+            # Scale logo to ~12% of video width, position top-right with 40px margin
+            target_w = int(config.video_width * 0.12)
+            filter_parts.append(
+                f"[{logo_idx}:v]scale={target_w}:-1,format=rgba,"
+                f"colorchannelmixer=aa=0.85[lg];"
+                f"[{last_v}][lg]overlay=W-w-40:40[vout]"
+            )
+            last_v = "vout"
+
+        if filter_parts:
+            cmd += ["-filter_complex", ";".join(filter_parts)]
+            cmd += ["-map", f"[{last_v}]" if last_v.startswith("v") else "0:v"]
+            cmd += ["-map", f"[{last_a}]" if last_a.startswith("a") else "0:a"]
+        else:
+            cmd += ["-c", "copy"]
+
+        if filter_parts:
+            cmd += [
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                "-shortest",
+            ]
+        cmd += ["-movflags", "+faststart", str(out_video)]
+        log.debug("ffmpeg mix: %s", shlex.join(cmd))
+        self._run(cmd)
+        return out_video

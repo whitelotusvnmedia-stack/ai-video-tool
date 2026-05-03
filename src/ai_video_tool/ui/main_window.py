@@ -1,4 +1,4 @@
-"""Main application window."""
+"""Main application window — Hybrid (Fast + Design) layout."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -30,7 +30,11 @@ from PyQt6.QtWidgets import (
 from ai_video_tool.agents.script_agent import ScriptOptions
 from ai_video_tool.config import AppConfig, get_config
 from ai_video_tool.models import Project, Scene
+from ai_video_tool.settings import UserSettings
+from ai_video_tool.ui.ai_settings_dialog import AISettingsDialog
+from ai_video_tool.ui.log_panel import LogPanel
 from ai_video_tool.ui.scene_card import SceneCard
+from ai_video_tool.ui.stage_strip import StageStrip
 from ai_video_tool.ui.workers import PipelineWorker, ScriptSplitWorker, run_in_thread
 
 SAMPLE_TEXT = (
@@ -45,8 +49,11 @@ class MainWindow(QMainWindow):
     def __init__(self, config: AppConfig | None = None) -> None:
         super().__init__()
         self.config = config or get_config()
+        self.settings = UserSettings.load()
+        self.settings.merge_into_config(self.config)
+
         self.setWindowTitle("AI Video Tool — Faceless Shorts/TikTok Generator")
-        self.resize(1480, 900)
+        self.resize(1600, 950)
 
         self.project: Project | None = None
         self.scene_cards: list[SceneCard] = []
@@ -59,36 +66,45 @@ class MainWindow(QMainWindow):
         self._build_ui()
 
     # ------------------------------------------------------------------
-    # UI scaffolding
-    # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        # Header
+        # --- Header ---------------------------------------------------------
         header = QFrame()
         header.setObjectName("Header")
         h_layout = QHBoxLayout(header)
         h_layout.setContentsMargins(20, 14, 20, 14)
         title = QLabel("AI Video Tool")
         title.setObjectName("Title")
-        subtitle = QLabel("Faceless YouTube Shorts / TikTok automation")
+        subtitle = QLabel("Faceless YouTube Shorts / TikTok automation — Hybrid (Fast + Design)")
         subtitle.setObjectName("Subtitle")
         title_box = QVBoxLayout()
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         h_layout.addLayout(title_box)
         h_layout.addStretch(1)
+
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItems(["fast — Pexels + Ken Burns", "design — Gemini HTML + Playwright"])
+        self.mode_combo.setCurrentIndex(0 if self.settings.render_mode == "fast" else 1)
+        self.mode_combo.setMinimumWidth(280)
+        h_layout.addWidget(QLabel("Mode:"))
+        h_layout.addWidget(self.mode_combo)
+
+        self.settings_button = QPushButton("⚙ AI Setting")
+        self.settings_button.clicked.connect(self.on_open_settings)
+        h_layout.addWidget(self.settings_button)
+
         self.run_button = QPushButton("▶  Bắt đầu sản xuất")
         self.run_button.setObjectName("Primary")
         self.run_button.setMinimumWidth(220)
         self.run_button.clicked.connect(self.on_run_clicked)
         h_layout.addWidget(self.run_button)
 
-        # Sidebar
+        # --- Stage strip (B2 → B7) ------------------------------------------
+        self.stage_strip = StageStrip()
+
+        # --- Body splitter --------------------------------------------------
         sidebar = self._build_sidebar()
-
-        # Center: script + scenes
         center = self._build_center()
-
-        # Right: video preview
         right = self._build_video_pane()
 
         body_split = QSplitter(Qt.Orientation.Horizontal)
@@ -98,13 +114,19 @@ class MainWindow(QMainWindow):
         body_split.setStretchFactor(0, 0)
         body_split.setStretchFactor(1, 1)
         body_split.setStretchFactor(2, 0)
-        body_split.setSizes([260, 820, 400])
+        body_split.setSizes([280, 880, 420])
 
         root = QWidget()
         root_layout = QVBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
         root_layout.addWidget(header)
+        strip_wrap = QFrame()
+        strip_wrap.setStyleSheet("background:#0B1220; border-bottom:1px solid #1E293B;")
+        sw_layout = QHBoxLayout(strip_wrap)
+        sw_layout.setContentsMargins(20, 12, 20, 12)
+        sw_layout.addWidget(self.stage_strip)
+        root_layout.addWidget(strip_wrap)
         root_layout.addWidget(body_split, 1)
         self.setCentralWidget(root)
 
@@ -119,14 +141,15 @@ class MainWindow(QMainWindow):
         status.addPermanentWidget(self.progress)
         self.setStatusBar(status)
 
-        # Menu
         self._build_menu()
+        self.stage_strip.reset(design=self._is_design_mode())
 
+    # ------------------------------------------------------------------
     def _build_sidebar(self) -> QWidget:
         side = QFrame()
         side.setObjectName("Sidebar")
-        side.setMinimumWidth(240)
-        side.setMaximumWidth(320)
+        side.setMinimumWidth(260)
+        side.setMaximumWidth(340)
 
         layout = QVBoxLayout(side)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -171,15 +194,17 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(form)
 
-        layout.addStretch(1)
+        # ---- Log panel takes the rest ----
+        self.log_panel = LogPanel()
+        layout.addWidget(self.log_panel, 1)
 
-        info_section = QLabel("TRẠNG THÁI")
+        info_section = QLabel("TRẠNG THÁI API")
         info_section.setObjectName("SectionTitle")
         layout.addWidget(info_section)
 
         self.api_status = QLabel(self._api_status_text())
         self.api_status.setWordWrap(True)
-        self.api_status.setStyleSheet("color: #94A3B8; font-size: 12px;")
+        self.api_status.setStyleSheet("color: #94A3B8; font-size: 11px;")
         layout.addWidget(self.api_status)
 
         return side
@@ -190,15 +215,24 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(12)
 
-        section = QLabel("KỊCH BẢN")
+        section = QLabel("CHỦ ĐỀ VIDEO / JSON KỊCH BẢN")
         section.setObjectName("SectionTitle")
         layout.addWidget(section)
 
+        hint = QLabel(
+            "Hệ thống tự nhận diện: <b>văn bản thường = chủ đề</b> (Gemini sẽ viết kịch bản),"
+            " <b>JSON hợp lệ = kịch bản thủ công</b>."
+        )
+        hint.setStyleSheet("color: #94A3B8; font-size: 11px;")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
         self.script_edit = QPlainTextEdit()
-        self.script_edit.setPlaceholderText("Dán kịch bản tin tức của bạn vào đây…")
+        self.script_edit.setPlaceholderText(
+            "Nhập chủ đề (vd: 'Tin tức Iran-Hormuz hôm nay') HOẶC dán JSON kịch bản…"
+        )
         self.script_edit.setPlainText(SAMPLE_TEXT)
-        self.script_edit.setMinimumHeight(180)
-        self.script_edit.textChanged.connect(self._on_text_changed)
+        self.script_edit.setMinimumHeight(160)
         layout.addWidget(self.script_edit, 0)
 
         scenes_header = QHBoxLayout()
@@ -211,7 +245,6 @@ class MainWindow(QMainWindow):
         scenes_header.addWidget(self.split_button)
         layout.addLayout(scenes_header)
 
-        # Scrollable scene grid
         self.scene_container = QWidget()
         self.scene_grid = QHBoxLayout(self.scene_container)
         self.scene_grid.setContentsMargins(4, 4, 4, 4)
@@ -231,7 +264,7 @@ class MainWindow(QMainWindow):
     def _build_video_pane(self) -> QWidget:
         side = QFrame()
         side.setObjectName("Card")
-        side.setMinimumWidth(360)
+        side.setMinimumWidth(380)
 
         layout = QVBoxLayout(side)
         layout.setContentsMargins(14, 14, 14, 14)
@@ -242,10 +275,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
 
         self.video_widget = QVideoWidget()
-        self.video_widget.setStyleSheet(
-            "background-color: #000; border-radius: 8px;"
-        )
-        self.video_widget.setMinimumSize(320, 568)
+        self.video_widget.setStyleSheet("background-color: #000; border-radius: 8px;")
+        self.video_widget.setMinimumSize(340, 600)
         layout.addWidget(self.video_widget, 1)
 
         self.media_player = QMediaPlayer()
@@ -284,7 +315,11 @@ class MainWindow(QMainWindow):
         file_menu.addAction(save)
 
         file_menu.addSeparator()
+        settings_act = QAction("AI Setting…", self)
+        settings_act.triggered.connect(self.on_open_settings)
+        file_menu.addAction(settings_act)
 
+        file_menu.addSeparator()
         quit_act = QAction("Quit", self)
         quit_act.triggered.connect(self.close)
         file_menu.addAction(quit_act)
@@ -293,18 +328,27 @@ class MainWindow(QMainWindow):
     # Helpers
     # ------------------------------------------------------------------
     def _api_status_text(self) -> str:
+        n_keys = len(self.settings.gemini_keys)
         lines = []
-        lines.append(f"Pexels:   {'✓ key' if self.config.has_pexels() else '✗ trống (placeholder)'}")
-        lines.append(
-            f"ElevenLabs: {'✓ key' if self.config.has_elevenlabs() else '✗ trống (gTTS)'}"
-        )
-        lines.append(f"Output:   {self.config.output_dir}")
+        if n_keys:
+            lines.append(f"Gemini:    ✓ {n_keys} key (model: {self.settings.gemini_model})")
+        else:
+            lines.append("Gemini:    ✗ chưa có key (Design mode dùng template)")
+        lines.append(f"Pexels:    {'✓ key' if self.config.has_pexels() else '✗ trống (placeholder)'}")
+        lines.append(f"ElevenLabs:{'✓ key' if self.config.has_elevenlabs() else '✗ trống (gTTS)'}")
+        lines.append(f"BGM:       {'✓ ' + Path(self.settings.bgm_path).name if self.settings.bgm_path else '✗ không'}")
+        lines.append(f"Logo:      {'✓ ' + Path(self.settings.logo_path).name if self.settings.logo_path else '✗ không'}")
+        lines.append(f"Output:    {self.config.output_dir}")
         return "\n".join(lines)
+
+    def _is_design_mode(self) -> bool:
+        return self.mode_combo.currentText().startswith("design")
 
     def _apply_form_to_config(self) -> None:
         self.config.tts_provider = self.tts_combo.currentText()
         self.config.tts_lang = self.lang_combo.currentText()
         self.config.image_provider = self.image_combo.currentText()
+        self.config.render_mode = "design" if self._is_design_mode() else "fast"
         self.api_status.setText(self._api_status_text())
 
     def _script_options(self) -> ScriptOptions:
@@ -318,7 +362,6 @@ class MainWindow(QMainWindow):
             card.setParent(None)
             card.deleteLater()
         self.scene_cards.clear()
-        # Drop & re-add the trailing stretch
         while self.scene_grid.count():
             item = self.scene_grid.takeAt(0)
             w = item.widget()
@@ -328,7 +371,6 @@ class MainWindow(QMainWindow):
 
     def _populate_scenes(self, scenes: list[Scene]) -> None:
         self._clear_scenes()
-        # Insert before the trailing stretch
         for scene in scenes:
             card = SceneCard(scene)
             self.scene_cards.append(card)
@@ -337,9 +379,24 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Slots
     # ------------------------------------------------------------------
-    def _on_text_changed(self) -> None:
-        # Debounced re-split could go here. For now just enable the button.
-        pass
+    def on_open_settings(self) -> None:
+        dlg = AISettingsDialog(self.settings, self)
+        if dlg.exec():
+            self.settings = dlg.collect()
+            self.settings.save()
+            self.settings.merge_into_config(self.config)
+            self.tts_combo.setCurrentText(self.config.tts_provider)
+            self.lang_combo.setCurrentText(self.config.tts_lang)
+            self.image_combo.setCurrentText(self.config.image_provider)
+            self.mode_combo.setCurrentIndex(
+                0 if self.settings.render_mode == "fast" else 1
+            )
+            self.api_status.setText(self._api_status_text())
+            self.log_panel.append(
+                "ok",
+                f"Đã lưu settings ({len(self.settings.gemini_keys)} Gemini key, "
+                f"mode={self.settings.render_mode})",
+            )
 
     def on_split_clicked(self) -> None:
         text = self.script_edit.toPlainText().strip()
@@ -347,6 +404,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Trống", "Bạn chưa nhập kịch bản.")
             return
         self.status_label.setText("Đang chia cảnh…")
+        self.log_panel.append("info", "Tách thử kịch bản…")
 
         self._split_worker = ScriptSplitWorker(text, self._script_options())
         self._split_thread = run_in_thread(self._split_worker)
@@ -354,10 +412,12 @@ class MainWindow(QMainWindow):
         def on_done(scenes: list[Scene]) -> None:
             self._populate_scenes(scenes)
             self.status_label.setText(f"✔ {len(scenes)} cảnh")
+            self.log_panel.append("ok", f"Tách thành {len(scenes)} cảnh")
             self._split_thread.quit()  # type: ignore[union-attr]
 
         def on_fail(err: str) -> None:
             QMessageBox.critical(self, "Lỗi chia cảnh", err)
+            self.log_panel.append("error", err.splitlines()[-1])
             self.status_label.setText("Lỗi.")
             self._split_thread.quit()  # type: ignore[union-attr]
 
@@ -373,23 +433,45 @@ class MainWindow(QMainWindow):
         self._apply_form_to_config()
 
         title = self.title_input.toPlainText().strip() or "project"
+        mode = "design" if self._is_design_mode() else "fast"
+
+        if mode == "design" and not self.settings.gemini_keys:
+            ans = QMessageBox.question(
+                self,
+                "Thiếu Gemini key",
+                "Design mode cần Gemini API key để sinh HTML.\n\n"
+                "Bạn chưa nhập key — vẫn tiếp tục với template fallback?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+
         self.run_button.setEnabled(False)
         self.split_button.setEnabled(False)
         self.progress.setValue(0)
         self.status_label.setText("Bắt đầu pipeline…")
+        self.stage_strip.reset(design=(mode == "design"))
+        self.log_panel.append("info", f"=== Pipeline START ({mode}) — {title} ===")
 
-        # Pre-split for live UI feedback
-        from ai_video_tool.agents.script_agent import ScriptAgent
-        scenes = ScriptAgent(self._script_options()).split(text)
-        self._populate_scenes(scenes)
+        # Pre-split for live UI feedback (Fast mode only — Design uses Gemini topic agent)
+        if mode == "fast":
+            from ai_video_tool.agents.script_agent import ScriptAgent
+            scenes = ScriptAgent(self._script_options()).split(text)
+            self._populate_scenes(scenes)
 
         worker = PipelineWorker(
-            text=text, title=title, config=self.config,
+            text=text,
+            title=title,
+            config=self.config,
             script_options=self._script_options(),
+            mode=mode,
         )
         thread = run_in_thread(worker)
 
         worker.progress.connect(self._on_progress)
+        worker.stage.connect(self.stage_strip.set_status)
+        worker.log.connect(self.log_panel.append)
+        worker.scenes_ready.connect(self._populate_scenes)
         worker.scene_updated.connect(self._on_scene_updated)
         worker.finished.connect(self._on_pipeline_done)
         worker.failed.connect(self._on_pipeline_failed)
@@ -446,14 +528,14 @@ class MainWindow(QMainWindow):
 
     def on_load_script(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Load script", "", "Text files (*.txt *.md);;All files (*)"
+            self, "Load script", "", "Text files (*.txt *.md *.json);;All files (*)"
         )
         if path:
             self.script_edit.setPlainText(Path(path).read_text(encoding="utf-8"))
 
     def on_save_script(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save script", "script.txt", "Text files (*.txt)"
+            self, "Save script", "script.txt", "Text files (*.txt *.json)"
         )
         if path:
             Path(path).write_text(self.script_edit.toPlainText(), encoding="utf-8")

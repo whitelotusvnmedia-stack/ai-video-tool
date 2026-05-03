@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import traceback
-from pathlib import Path
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
 from ai_video_tool.agents.script_agent import ScriptAgent, ScriptOptions
 from ai_video_tool.config import AppConfig
-from ai_video_tool.models import Project, Scene
+from ai_video_tool.models import Scene
 from ai_video_tool.pipeline import VideoPipeline
 
 
@@ -33,11 +32,14 @@ class ScriptSplitWorker(QObject):
 
 
 class PipelineWorker(QObject):
-    """Runs the full pipeline (assets + TTS + subs + render) and emits progress."""
+    """Runs the full VideoPipeline.build() and emits stage / progress / log signals."""
 
-    progress = pyqtSignal(str, float)  # message, fraction
-    scene_updated = pyqtSignal(int)  # scene index (1-based)
-    finished = pyqtSignal(object)  # Project
+    progress = pyqtSignal(str, float)              # (message, fraction in [0,1])
+    stage = pyqtSignal(str, str)                    # (stage_id, status)
+    log = pyqtSignal(str, str)                      # (level, message)
+    scenes_ready = pyqtSignal(list)                 # initial list[Scene] after B2
+    scene_updated = pyqtSignal(int)                 # scene index (1-based)
+    finished = pyqtSignal(object)                   # Project
     failed = pyqtSignal(str)
 
     def __init__(
@@ -46,12 +48,14 @@ class PipelineWorker(QObject):
         title: str,
         config: AppConfig,
         script_options: ScriptOptions | None = None,
+        mode: str = "fast",
     ) -> None:
         super().__init__()
         self.text = text
         self.title = title
         self.config = config
         self.script_options = script_options
+        self.mode = mode
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -60,56 +64,63 @@ class PipelineWorker(QObject):
     # ------------------------------------------------------------------
     def run(self) -> None:
         try:
+            # Inject log_fn into Gemini client so retries/key-rotation surface in UI.
             pipeline = VideoPipeline(self.config, self.script_options)
+            if pipeline._gemini is not None:
+                pipeline._gemini.log_fn = lambda lvl, msg: self.log.emit(lvl, msg)
+
+            self.log.emit("info", f"Bắt đầu pipeline (mode={self.mode}) — {self.title}")
 
             def on_progress(msg: str, frac: float) -> None:
+                if self._cancelled:
+                    raise RuntimeError("Cancelled")
                 self.progress.emit(msg, frac)
 
-            # Re-implement build() inline so we can emit scene_updated signals
-            # whenever a scene's image / audio is freshly produced.
-            project = Project(
+            def on_stage(stage_id: str, status: str) -> None:
+                self.stage.emit(stage_id, status)
+                self.log.emit("ok" if status == "ok" else "info",
+                              f"[{stage_id}] {status}")
+
+            # Hook scene_updated: monkey-patch agents to emit per scene
+            orig_tts = pipeline.tts_agent.synthesize_scene
+            def tts_hook(scene, out_dir):  # noqa: ANN001
+                r = orig_tts(scene, out_dir)
+                self.scene_updated.emit(scene.index)
+                return r
+            pipeline.tts_agent.synthesize_scene = tts_hook  # type: ignore[assignment]
+
+            orig_asset = pipeline.asset_agent.fetch_for_scene
+            def asset_hook(scene, out_dir):  # noqa: ANN001
+                r = orig_asset(scene, out_dir)
+                self.scene_updated.emit(scene.index)
+                return r
+            pipeline.asset_agent.fetch_for_scene = asset_hook  # type: ignore[assignment]
+
+            orig_html = pipeline.html_agent.generate_for_scene
+            def html_hook(scene, out_dir):  # noqa: ANN001
+                self.log.emit("info", f"[B5] Sinh HTML cảnh {scene.index}…")
+                r = orig_html(scene, out_dir)
+                self.scene_updated.emit(scene.index)
+                return r
+            pipeline.html_agent.generate_for_scene = html_hook  # type: ignore[assignment]
+
+            project = pipeline.build(
+                text=self.text,
                 title=self.title,
-                workspace=self.config.output_dir / pipeline._slugify(self.title),
+                on_progress=on_progress,
+                on_stage=on_stage,
+                mode=self.mode,
             )
-            project.ensure_dirs()
-
-            on_progress("Splitting script", 0.02)
-            project.scenes = pipeline.script_agent.split(self.text)
-            if not project.scenes:
-                raise ValueError("Script produced no scenes")
-
-            n = len(project.scenes)
-            for i, scene in enumerate(project.scenes, start=1):
-                if self._cancelled:
-                    raise RuntimeError("Cancelled")
-                on_progress(f"Fetching image {i}/{n}", 0.05 + 0.20 * (i / n))
-                pipeline.asset_agent.fetch_for_scene(scene, project.image_dir)
-                self.scene_updated.emit(i)
-
-            for i, scene in enumerate(project.scenes, start=1):
-                if self._cancelled:
-                    raise RuntimeError("Cancelled")
-                on_progress(f"Synthesizing voice {i}/{n}", 0.30 + 0.25 * (i / n))
-                pipeline.tts_agent.synthesize_scene(scene, project.audio_dir)
-                self.scene_updated.emit(i)
-
-            on_progress("Aligning subtitles", 0.58)
-            pipeline.subtitle_agent.annotate_all(project.scenes)
+            self.scenes_ready.emit(project.scenes)
             for s in project.scenes:
                 self.scene_updated.emit(s.index)
-
-            out_path: Path = project.workspace / f"{pipeline._slugify(self.title)}.mp4"
-
-            def render_progress(msg: str, frac: float) -> None:
-                if self._cancelled:
-                    raise RuntimeError("Cancelled")
-                on_progress(msg, 0.60 + 0.40 * frac)
-
-            pipeline.engine.render_project(project, out_path, on_progress=render_progress)
-            project.final_video = out_path
+            self.log.emit("ok", f"Hoàn tất → {project.final_video}")
             self.finished.emit(project)
+
         except Exception:  # noqa: BLE001
-            self.failed.emit(traceback.format_exc())
+            tb = traceback.format_exc()
+            self.log.emit("error", tb.splitlines()[-1] if tb.splitlines() else "Unknown error")
+            self.failed.emit(tb)
 
 
 def run_in_thread(worker: QObject) -> QThread:
@@ -117,9 +128,7 @@ def run_in_thread(worker: QObject) -> QThread:
     thread = QThread()
     worker.moveToThread(thread)
     thread.started.connect(worker.run)  # type: ignore[arg-type]
-    # Caller is responsible for connecting finished/failed signals to thread.quit
     return thread
 
 
-# Convenience scene type alias for type-hint comments
 SceneT = Scene  # noqa: F401

@@ -31,6 +31,14 @@ class Scene:
     duration: float = 0.0
     word_timings: list[WordTiming] = field(default_factory=list)
     video_path: Path | None = None  # rendered per-scene clip
+    html_path: Path | None = None  # Design mode: AI-generated HTML scene
+    visual_prompt: str = ""  # Design mode: visual description for the HTML AI
+
+    # Per-scene status flags (used by Design mode UI badges)
+    audio_ok: bool = False
+    srt_ok: bool = False
+    html_ok: bool = False
+    video_ok: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -43,6 +51,14 @@ class Scene:
             "duration": self.duration,
             "word_timings": [w.to_dict() for w in self.word_timings],
             "video_path": str(self.video_path) if self.video_path else None,
+            "html_path": str(self.html_path) if self.html_path else None,
+            "visual_prompt": self.visual_prompt,
+            "status": {
+                "audio": self.audio_ok,
+                "srt": self.srt_ok,
+                "html": self.html_ok,
+                "video": self.video_ok,
+            },
         }
 
 
@@ -71,8 +87,19 @@ class Project:
     def subtitle_dir(self) -> Path:
         return self.workspace / "subtitles"
 
+    @property
+    def html_dir(self) -> Path:
+        return self.workspace / "html"
+
     def ensure_dirs(self) -> None:
-        for d in (self.workspace, self.audio_dir, self.image_dir, self.clip_dir, self.subtitle_dir):
+        for d in (
+            self.workspace,
+            self.audio_dir,
+            self.image_dir,
+            self.clip_dir,
+            self.subtitle_dir,
+            self.html_dir,
+        ):
             d.mkdir(parents=True, exist_ok=True)
 
     def to_dict(self) -> dict[str, Any]:

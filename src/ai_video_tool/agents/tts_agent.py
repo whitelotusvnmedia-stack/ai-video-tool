@@ -128,6 +128,7 @@ class TTSAgent:
         self.provider.synthesize(scene.text, out_path, self.config.tts_lang)
         scene.audio_path = out_path
         scene.duration = ffprobe_duration(str(out_path))
+        scene.audio_ok = True
         return out_path
 
     def synthesize_all(self, scenes: list[Scene], out_dir: Path) -> list[Path]:

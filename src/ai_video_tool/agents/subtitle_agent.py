@@ -95,3 +95,4 @@ class SubtitleAgent:
     def annotate_all(self, scenes: list[Scene]) -> None:
         for s in scenes:
             self.annotate(s)
+            s.srt_ok = True
