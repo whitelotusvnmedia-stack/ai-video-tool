@@ -29,12 +29,12 @@ class PipelineUI:
     icon: str = "🔌"
     description: str = ""
     
-    def render(self, pixelle_video: Any):
+    def render(self, ai_video_tool: Any):
         """
         Render the full page content for this pipeline (below settings).
         
         Args:
-            pixelle_video: The initialized PixelleVideoCore instance.
+            ai_video_tool: The initialized AIVideoToolCore instance.
         """
         raise NotImplementedError
 

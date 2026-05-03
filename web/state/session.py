@@ -39,15 +39,15 @@ def init_i18n():
     set_language(st.session_state.language)
 
 
-def get_pixelle_video():
+def get_ai_video_tool():
     """
-    Get initialized Pixelle-Video instance with proper caching and cleanup
+    Get initialized AI Video Tool instance with proper caching and cleanup
     
     Uses st.session_state to cache the instance per user session.
     ComfyKit is lazily initialized and automatically recreated on config changes.
     """
-    from pixelle_video.service import PixelleVideoCore
-    from pixelle_video.config import config_manager
+    from ai_video_tool.service import AIVideoToolCore
+    from ai_video_tool.config import config_manager
     
     # Compute config hash for change detection
     import hashlib
@@ -59,31 +59,31 @@ def get_pixelle_video():
     
     # Check if we need to create or recreate core instance
     need_recreate = False
-    if 'pixelle_video' not in st.session_state:
+    if 'ai_video_tool' not in st.session_state:
         need_recreate = True
-        logger.info("Creating new PixelleVideoCore instance (first time)")
-    elif st.session_state.get('pixelle_video_config_hash') != config_hash:
+        logger.info("Creating new AIVideoToolCore instance (first time)")
+    elif st.session_state.get('ai_video_tool_config_hash') != config_hash:
         need_recreate = True
-        logger.info("Configuration changed, recreating PixelleVideoCore instance")
+        logger.info("Configuration changed, recreating AIVideoToolCore instance")
         # Cleanup old instance
-        old_core = st.session_state.pixelle_video
+        old_core = st.session_state.ai_video_tool
         try:
             run_async(old_core.cleanup())
         except Exception as e:
-            logger.warning(f"Failed to cleanup old PixelleVideoCore: {e}")
+            logger.warning(f"Failed to cleanup old AIVideoToolCore: {e}")
     
     if need_recreate:
         # Create and initialize new instance
-        pixelle_video = PixelleVideoCore()
-        run_async(pixelle_video.initialize())
+        ai_video_tool = AIVideoToolCore()
+        run_async(ai_video_tool.initialize())
         
         # Cache in session state
-        st.session_state.pixelle_video = pixelle_video
-        st.session_state.pixelle_video_config_hash = config_hash
-        logger.info("✅ PixelleVideoCore initialized and cached")
+        st.session_state.ai_video_tool = ai_video_tool
+        st.session_state.ai_video_tool_config_hash = config_hash
+        logger.info("✅ AIVideoToolCore initialized and cached")
     else:
-        pixelle_video = st.session_state.pixelle_video
-        logger.debug("Reusing cached PixelleVideoCore instance")
+        ai_video_tool = st.session_state.ai_video_tool
+        logger.debug("Reusing cached AIVideoToolCore instance")
     
-    return pixelle_video
+    return ai_video_tool
 

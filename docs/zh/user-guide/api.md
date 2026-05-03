@@ -1,18 +1,18 @@
 # API 使用
 
-Pixelle-Video 提供完整的 Python API，方便集成到你的项目中。
+AI Video Tool 提供完整的 Python API，方便集成到你的项目中。
 
 ---
 
 ## 快速开始
 
 ```python
-from pixelle_video.service import PixelleVideoCore
+from ai_video_tool.service import AIVideoToolCore
 import asyncio
 
 async def main():
     # 初始化
-    pixelle = PixelleVideoCore()
+    pixelle = AIVideoToolCore()
     await pixelle.initialize()
     
     # 生成视频

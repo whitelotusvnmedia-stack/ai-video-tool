@@ -1,9 +1,9 @@
 [project]
-name = "pixelle-video"
+name = "ai-video-tool"
 version = "0.1.15"
-description = "AI-powered video creation platform - Part of Pixelle ecosystem"
+description = "AI-powered short-video automation tool (forked from Pixelle-Video, Apache-2.0)"
 authors = [
-    {name = "Pixelle.AI"}
+    {name = "WhiteLotus Media"}
 ]
 readme = "README.md"
 requires-python = ">=3.11"
@@ -35,10 +35,6 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "ruff>=0.6.0",
 ]
-
-[project.scripts]
-pixelle-video = "pixelle_video.cli:main"
-pvideo = "pixelle_video.cli:main"
 
 [build-system]
 requires = ["hatchling"]

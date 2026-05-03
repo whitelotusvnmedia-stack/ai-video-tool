@@ -1,8 +1,8 @@
-# Pixelle-Video Configuration
+# AI Video Tool Configuration
 # Copy this file to config.yaml and fill in your settings
 # ⚠️ Never commit config.yaml to Git!
 
-project_name: Pixelle-Video
+project_name: AI Video Tool
 
 # ==================== LLM Configuration ====================
 # Supports any OpenAI SDK compatible API

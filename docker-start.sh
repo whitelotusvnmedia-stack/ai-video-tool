@@ -1,9 +1,9 @@
 #!/bin/bash
-# Pixelle-Video Docker Quick Start Script
+# AI Video Tool Docker Quick Start Script
 
 set -e
 
-echo "🐳 Pixelle-Video Docker Deployment"
+echo "🐳 AI Video Tool Docker Deployment"
 echo "=================================="
 echo ""
 
@@ -63,7 +63,7 @@ echo "⏳ Waiting for services to be ready..."
 sleep 5
 
 echo ""
-echo "✅ Pixelle-Video is now running!"
+echo "✅ AI Video Tool is now running!"
 echo ""
 echo "Services:"
 echo "  🌐 Web UI:  http://localhost:8501"

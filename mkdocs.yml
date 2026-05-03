@@ -1,13 +1,13 @@
-site_name: Pixelle-Video
+site_name: AI Video Tool
 site_description: AI Video Creator - Generate a short video in 3 minutes
-site_author: Pixelle.AI
-site_url: https://AIDC-AI.github.io/Pixelle-Video/
+site_author: WhiteLotus Media
+site_url: https://AIDC-AI.github.io/AI Video Tool/
 
-repo_name: AIDC-AI/Pixelle-Video
-repo_url: https://github.com/AIDC-AI/Pixelle-Video
+repo_name: AIDC-AI/AI Video Tool
+repo_url: https://github.com/AIDC-AI/AI Video Tool
 edit_uri: edit/main/docs/
 
-copyright: Copyright &copy; 2025 Pixelle.AI
+copyright: Copyright &copy; 2025-2026 WhiteLotus Media &middot; Forked from Pixelle-Video by AIDC-AI (Apache-2.0)
 
 theme:
   name: material
@@ -164,7 +164,7 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/AIDC-AI/Pixelle-Video
+      link: https://github.com/AIDC-AI/AI Video Tool
       name: GitHub Repository
 
 extra_css:

@@ -1,19 +1,19 @@
 # API 概览
 
-Pixelle-Video 提供 Python SDK 和 HTTP REST API 两种方式。
+AI Video Tool 提供 Python SDK 和 HTTP REST API 两种方式。
 
 ---
 
 ## Python SDK
 
-### PixelleVideoCore
+### AIVideoToolCore
 
 主要服务类，提供视频生成功能。
 
 ```python
-from pixelle_video.service import PixelleVideoCore
+from ai_video_tool.service import AIVideoToolCore
 
-pixelle = PixelleVideoCore()
+pixelle = AIVideoToolCore()
 await pixelle.initialize()
 ```
 

@@ -1,19 +1,19 @@
 # API Overview
 
-Pixelle-Video provides both Python SDK and HTTP REST API.
+AI Video Tool provides both Python SDK and HTTP REST API.
 
 ---
 
 ## Python SDK
 
-### PixelleVideoCore
+### AIVideoToolCore
 
 Main service class providing video generation functionality.
 
 ```python
-from pixelle_video.service import PixelleVideoCore
+from ai_video_tool.service import AIVideoToolCore
 
-pixelle = PixelleVideoCore()
+pixelle = AIVideoToolCore()
 await pixelle.initialize()
 ```
 

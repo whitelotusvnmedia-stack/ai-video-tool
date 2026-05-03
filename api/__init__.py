@@ -11,7 +11,7 @@
 # limitations under the License.
 
 """
-Pixelle-Video API Layer
+AI Video Tool API Layer
 
 FastAPI-based REST API for video generation services.
 """

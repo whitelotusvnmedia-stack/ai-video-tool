@@ -1,7 +1,7 @@
 #!/bin/bash
-# Start Pixelle-Video Web UI
+# Start AI Video Tool Web UI
 
-echo "🚀 Starting Pixelle-Video Web UI..."
+echo "🚀 Starting AI Video Tool Web UI..."
 echo ""
 
 # Start Streamlit

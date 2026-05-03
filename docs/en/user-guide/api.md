@@ -1,18 +1,18 @@
 # API Usage
 
-Pixelle-Video provides a complete Python API for easy integration into your projects.
+AI Video Tool provides a complete Python API for easy integration into your projects.
 
 ---
 
 ## Quick Start
 
 ```python
-from pixelle_video.service import PixelleVideoCore
+from ai_video_tool.service import AIVideoToolCore
 import asyncio
 
 async def main():
     # Initialize
-    pixelle = PixelleVideoCore()
+    pixelle = AIVideoToolCore()
     await pixelle.initialize()
     
     # Generate video

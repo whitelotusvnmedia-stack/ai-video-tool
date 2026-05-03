@@ -18,7 +18,7 @@ import streamlit as st
 
 from web.i18n import tr, get_language
 from web.utils.streamlit_helpers import safe_rerun
-from pixelle_video.config import config_manager
+from ai_video_tool.config import config_manager
 
 
 def render_advanced_settings():
@@ -39,7 +39,7 @@ def render_advanced_settings():
                 st.markdown(f"**{tr('settings.llm.title')}**")
                 
                 # Quick preset selection
-                from pixelle_video.llm_presets import get_preset_names, get_preset, find_preset_by_base_url_and_model
+                from ai_video_tool.llm_presets import get_preset_names, get_preset, find_preset_by_base_url_and_model
                 
                 # Custom at the end
                 preset_names = get_preset_names() + ["Custom"]
@@ -164,7 +164,7 @@ def render_advanced_settings():
                 if load_clicked:
                     if llm_api_key and llm_base_url:
                         try:
-                            from pixelle_video.utils.llm_util import fetch_available_models
+                            from ai_video_tool.utils.llm_util import fetch_available_models
                             with st.spinner(tr("settings.llm.loading_models")):
                                 models = fetch_available_models(llm_api_key, llm_base_url)
                                 st.session_state.llm_loaded_models = models
@@ -179,7 +179,7 @@ def render_advanced_settings():
                 if test_clicked:
                     if llm_api_key and llm_base_url:
                         try:
-                            from pixelle_video.utils.llm_util import test_llm_connection
+                            from ai_video_tool.utils.llm_util import test_llm_connection
                             with st.spinner(tr("settings.llm.loading_models")):
                                 success, message, model_count = test_llm_connection(llm_api_key, llm_base_url)
                                 if success:
@@ -327,8 +327,8 @@ def render_advanced_settings():
         with col2:
             if st.button(tr("btn.reset_config"), use_container_width=True, key="reset_config_btn"):
                 # Reset to default
-                from pixelle_video.config.schema import PixelleVideoConfig
-                config_manager.config = PixelleVideoConfig()
+                from ai_video_tool.config.schema import AIVideoToolConfig
+                config_manager.config = AIVideoToolConfig()
                 config_manager.save()
                 st.success(tr("status.config_reset"))
                 safe_rerun()
