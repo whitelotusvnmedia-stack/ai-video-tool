@@ -37,20 +37,39 @@ A 3-layer system inspired by the architecture in [this video](https://www.youtub
 - **Free-tier friendly** — works without any API key (gTTS + placeholder images)
 - **CI tested** on Python 3.10 / 3.11 / 3.12
 
-## 🚀 Quickstart
+## 🚀 Quickstart — One-click
 
-### Requirements
-- Python 3.10+
-- [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`
-- Linux / macOS / Windows
+### Yêu cầu trước
+- **Python 3.10+** đã cài (https://www.python.org/downloads/ — nhớ tick *"Add python.exe to PATH"* khi cài trên Windows)
+- **FFmpeg** trên `PATH` (https://ffmpeg.org/download.html — Windows: tải gói "essentials" từ https://www.gyan.dev/ffmpeg/builds/, copy `ffmpeg.exe` cùng thư mục với `start.bat` là xong)
 
-### Install
+### Bước 1: Tải code
+- Nếu đã có repo: `git clone …`
+- Hoặc tải file `.zip` từ GitHub (nút **Code → Download ZIP**) rồi giải nén
+
+### Bước 2: Double-click launcher
+
+| Hệ điều hành | File chạy |
+|---|---|
+| **Windows** | `start.bat` (double-click) |
+| **macOS** | `start.command` (double-click trong Finder) |
+| **Linux** | `./start.sh` từ terminal |
+
+Lần đầu chạy mất ~3 phút (tự tạo venv, cài deps, tải Chromium). Lần sau mở liền.
+
+### Bước 3: (Tuỳ chọn) Nhập API keys
+Mở app → bấm nút **⚙ AI Setting** → paste Gemini key (mỗi dòng 1 key để xoay vòng), Pexels key, ElevenLabs key. Tất cả lưu lại `~/.ai_video_tool/settings.json`, không cần gõ lại.
+
+---
+
+### Cài thủ công (advanced)
 ```bash
 git clone https://github.com/whitelotusvnmedia-stack/ai-video-tool.git
 cd ai-video-tool
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
-pip install -e ".[whisper]"            # add [whisper] for word-level subs
+pip install -e ".[whisper]" google-generativeai playwright
+python -m playwright install chromium
 ```
 
 ### (Optional) API keys
