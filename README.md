@@ -1,144 +1,96 @@
-# 🎬 AI Video Tool
+<h1 align="center">🎬 AI Video Tool</h1>
 
-> Faceless content automation for YouTube Shorts / TikTok — paste a script, get a 9:16 video with voice-over, images, and karaoke-style subtitles.
+<p align="center"><b>Tiếng Việt</b> | <a href="README_EN.md">English</a></p>
 
-A 3-layer system inspired by the architecture in [this video](https://www.youtube.com/watch?v=lYnN5f2B1j0):
+<p align="center"><b>Công cụ tự động sản xuất video ngắn bằng AI — fork từ <a href="https://github.com/AIDC-AI/Pixelle-Video">AIDC-AI/Pixelle-Video</a> theo giấy phép Apache 2.0.</b></p>
 
-```
-┌────────────────────────────────────────────────────┐
-│  Presentation (PyQt6 dark UI)                      │
-│  • Script editor   • Scene grid   • Video preview  │
-└────────────────────────────────────────────────────┘
-                        │  QThread workers (no UI freeze)
-┌────────────────────────────────────────────────────┐
-│  AI / Logic (Multi-Agent)                          │
-│  • Script Agent → splits text into scenes          │
-│  • Asset  Agent → Pexels / placeholder per scene   │
-│  • TTS    Agent → gTTS / Edge / ElevenLabs         │
-│  • Subtitle Agent → faster-whisper word timings    │
-└────────────────────────────────────────────────────┘
-                        │
-┌────────────────────────────────────────────────────┐
-│  Render (FFmpeg)                                    │
-│  • zoompan (Ken Burns)                              │
-│  • ASS karaoke subtitles                            │
-│  • concat demuxer → 9:16 MP4                        │
-└────────────────────────────────────────────────────┘
-```
-
-## ✨ Features
-
-- **PyQt6 dark UI** with sidebar, scene grid, and integrated video preview
-- **Multi-Agent pipeline** with swappable providers (Pexels, gTTS, Edge TTS, ElevenLabs)
-- **Word-level karaoke subtitles** (via `faster-whisper`, with a uniform-timing fallback)
-- **Vertical 9:16 output** ready for Shorts / TikTok / Reels
-- **Ken Burns zoompan** so still images don't look static
-- **Both GUI and CLI** entry points
-- **Free-tier friendly** — works without any API key (gTTS + placeholder images)
-- **CI tested** on Python 3.10 / 3.11 / 3.12
-
-## 🚀 Quickstart — One-click
-
-### Yêu cầu trước
-- **Python 3.10+** đã cài (https://www.python.org/downloads/ — nhớ tick *"Add python.exe to PATH"* khi cài trên Windows)
-- **FFmpeg** trên `PATH` (https://ffmpeg.org/download.html — Windows: tải gói "essentials" từ https://www.gyan.dev/ffmpeg/builds/, copy `ffmpeg.exe` cùng thư mục với `start.bat` là xong)
-
-### Bước 1: Tải code
-- Nếu đã có repo: `git clone …`
-- Hoặc tải file `.zip` từ GitHub (nút **Code → Download ZIP**) rồi giải nén
-
-### Bước 2: Double-click launcher
-
-| Hệ điều hành | File chạy |
-|---|---|
-| **Windows** | `start.bat` (double-click) |
-| **macOS** | `start.command` (double-click trong Finder) |
-| **Linux** | `./start.sh` từ terminal |
-
-Lần đầu chạy mất ~3 phút (tự tạo venv, cài deps, tải Chromium). Lần sau mở liền.
-
-### Bước 3: (Tuỳ chọn) Nhập API keys
-Mở app → bấm nút **⚙ AI Setting** → paste Gemini key (mỗi dòng 1 key để xoay vòng), Pexels key, ElevenLabs key. Tất cả lưu lại `~/.ai_video_tool/settings.json`, không cần gõ lại.
+<p align="center">
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License"></a>
+  <a href="https://github.com/whitelotusvnmedia-stack/ai-video-tool/stargazers"><img src="https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool.svg" alt="Stargazers"></a>
+  <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue.svg" alt="Python 3.11+">
+</p>
 
 ---
 
-### Cài thủ công (advanced)
+## ✨ Tính năng
+
+Chỉ cần nhập **một chủ đề**, AI Video Tool tự động:
+
+- ✍️ Viết kịch bản thuyết minh
+- 🎨 Sinh ảnh / video minh hoạ bằng AI (qua ComfyUI / RunningHub)
+- 🗣️ Tổng hợp giọng đọc (Edge-TTS, Index-TTS, …)
+- 🎵 Thêm nhạc nền
+- 🎬 Ghép thành video hoàn chỉnh
+
+**Pipeline 4 bước**: Sinh kịch bản → Lập kế hoạch hình ảnh → Xử lý từng cảnh → Tổng hợp video.
+
+## 🌍 Đa ngôn ngữ video (mở rộng so với upstream)
+
+Bản fork này thay danh sách giọng cố định của upstream bằng cơ chế **tải động toàn bộ catalog Edge-TTS**, mở khoá:
+
+- ~**322 giọng nói**, ~**142 locale** — bao gồm `vi-VN`, `ja-JP`, `ko-KR`, `th-TH`, `id-ID`, `hi-IN`, `ar-SA`, `fr-FR`, `de-DE`, `es-ES`, `ru-RU`, `pt-PT`, `zh-CN`, `en-US/GB/AU/IN/CA`, …
+- Cache 7 ngày tại `~/.ai_video_tool/edge_voices_cache.json` để khởi động nhanh
+- Có **fallback tĩnh** đảm bảo UI vẫn chạy khi offline (đã bao gồm vi/ja/ko/th/id/hi/ar)
+- **UI tiếng Việt đầy đủ** (`web/i18n/locales/vi_VN.json`) — tự kích hoạt nếu hệ thống đặt `LANG=vi_VN.UTF-8`, hoặc chọn thủ công trong sidebar 🌐 Language
+
+Ngoài ra, mọi tham số ngôn ngữ kịch bản (LLM prompt) đều agnostic — chỉ cần nhập chủ đề bằng tiếng Việt là AI sẽ trả về thuyết minh tiếng Việt.
+
+## 🚀 Cài đặt nhanh
+
+### Windows (khuyến nghị)
+1. Cài Python 3.11+ tại https://www.python.org (chọn "Add to PATH")
+2. Cài ffmpeg và thêm vào PATH (https://www.gyan.dev/ffmpeg/builds/)
+3. Clone repo:
+   ```bash
+   git clone https://github.com/whitelotusvnmedia-stack/ai-video-tool.git
+   cd ai-video-tool
+   ```
+4. Cài `uv` (tự động cài deps khi chạy lần đầu):
+   ```powershell
+   powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+5. Double-click `start_web.bat` — trình duyệt sẽ tự mở `http://localhost:8501`
+
+### macOS / Linux
 ```bash
+brew install ffmpeg                                   # macOS
+sudo apt install ffmpeg                               # Ubuntu / Debian
+curl -LsSf https://astral.sh/uv/install.sh | sh       # Cài uv
 git clone https://github.com/whitelotusvnmedia-stack/ai-video-tool.git
 cd ai-video-tool
-python -m venv .venv
-source .venv/bin/activate              # Windows: .venv\Scripts\activate
-pip install -e ".[whisper]" google-generativeai playwright
-python -m playwright install chromium
+./start_web.sh
 ```
 
-### (Optional) API keys
-Copy `.env.example` to `.env` and fill in any of:
-```env
-PEXELS_API_KEY=...        # https://www.pexels.com/api/
-ELEVENLABS_API_KEY=...    # https://elevenlabs.io/app/settings/api-keys
-TTS_PROVIDER=gtts         # gtts | edge | elevenlabs
-TTS_LANG=vi
-```
-**You don't need any keys to get started** — the tool falls back to gTTS for voice and a coloured placeholder for images.
+## ⚙️ Cấu hình lần đầu
 
-### Launch the GUI
-```bash
-ai-video-tool
-# or:  python -m ai_video_tool
-```
+Mở UI → mở rộng panel **⚙️ Cấu hình hệ thống**:
+- **LLM**: chọn provider (Tongyi Qianwen, GPT-4o, DeepSeek, Ollama local…), nhập API Key
+- **Sinh ảnh**: cấu hình ComfyUI URL (mặc định `http://127.0.0.1:8188`) hoặc RunningHub API Key
 
-### Run from the CLI (no UI required)
-```bash
-ai-video-tool-cli examples/sample_script.txt --title my_news --tts edge --lang vi
-```
+Sau đó chọn:
+- 🎤 **Giọng TTS** — gõ "vi" để lọc các giọng tiếng Việt (`vi-VN-HoaiMyNeural` nữ, `vi-VN-NamMinhNeural` nam) hoặc bất kỳ locale nào
+- 🌐 **Ngôn ngữ giao diện** — Tiếng Việt / English / 中文
+- 🎬 **Template** — chọn theo kích thước (1080×1920 dọc, 1920×1080 ngang, 1080×1080 vuông)
+- ▶️ Bấm **Tạo video** — tiến độ realtime: Kịch bản → Hình ảnh → TTS → Ghép video
 
-## 🧱 Architecture
+Output ở thư mục `output/`.
 
-| Layer | Module | Notes |
-|------|--------|-------|
-| UI | `ai_video_tool.ui.main_window` | PyQt6 with dark QSS, splitter layout |
-| UI workers | `ai_video_tool.ui.workers` | `QThread` wrappers — UI never freezes during render |
-| Script | `ai_video_tool.agents.script_agent` | Sentence split + keyword extraction (VI/EN aware) |
-| Asset | `ai_video_tool.agents.asset_agent` | Pexels API → placeholder fallback |
-| TTS | `ai_video_tool.agents.tts_agent` | Provider Protocol; gTTS, Edge TTS, ElevenLabs |
-| Subtitles | `ai_video_tool.agents.subtitle_agent` | `faster-whisper` word timestamps with uniform fallback |
-| ASS gen | `ai_video_tool.render.ass_subtitles` | Karaoke `\kf` highlighting per word |
-| Render | `ai_video_tool.render.ffmpeg_engine` | zoompan + subtitles filter + concat demuxer |
-| Pipeline | `ai_video_tool.pipeline` | Orchestrates the full flow with progress callbacks |
+## 📋 Provenance & Modifications
 
-## 🧪 Testing
-```bash
-pip install -e ".[dev]"
-ruff check src tests
-QT_QPA_PLATFORM=offscreen pytest
-```
+Repo này là bản fork của [AIDC-AI/Pixelle-Video](https://github.com/AIDC-AI/Pixelle-Video) v0.1.15 (commit `fd39263`), phân phối theo giấy phép **Apache License 2.0**. File `LICENSE` và `NOTICE` được giữ nguyên theo yêu cầu của Apache 2.0 §4.
 
-## ⚙️ Customisation tips
+**Thay đổi của WhiteLotus Media so với upstream**:
+1. **Rebrand**: package `pixelle_video` → `ai_video_tool`; tên hiển thị `Pixelle-Video` → `AI Video Tool`; chữ ký mặc định `@Pixelle.AI` → `@WhiteLotus Media`.
+2. **TTS đa ngôn ngữ**: thay danh sách `EDGE_TTS_VOICES` cố định (~30 giọng, 10 locale) bằng cơ chế tải động qua `edge_tts.list_voices()` (~322 giọng, ~142 locale, có cache 7 ngày + fallback tĩnh đã bao gồm vi/ja/ko/th/id/hi/ar). Xem `ai_video_tool/tts_voices.py`.
+3. **Vietnamese UI** (`vi_VN.json`): dịch ~472 / 500 key (94 %), keys còn lại tự fallback en_US qua `web/i18n/__init__.py`.
+4. **Header copyright**: mỗi file sửa được đánh dấu `Modifications (C) 2025-2026 WhiteLotus Media` bên cạnh dòng `Copyright (C) 2025 AIDC-AI` gốc.
 
-- **Different voice in ElevenLabs** → set `ELEVENLABS_VOICE_ID` (find IDs in the ElevenLabs voice library).
-- **Different Edge TTS voice** → edit `EdgeTTSProvider.DEFAULT_VOICES` in `src/ai_video_tool/agents/tts_agent.py`.
-- **Lower-quality / faster Whisper** → set `WHISPER_MODEL=tiny` (default `base`).
-- **Brand kit / fonts** → swap the `subtitle_*` defaults in `AppConfig`, or modify `ass_subtitles.py`.
+## 📜 License
 
-## 📁 Output layout
+Apache License 2.0. Xem [`LICENSE`](LICENSE) và [`NOTICE`](NOTICE).
 
-Each project gets its own workspace under `OUTPUT_DIR`:
-```
-output/
-└── my_news/
-    ├── audio/       scene_001.mp3, scene_002.mp3, …
-    ├── images/      scene_001.jpg, …
-    ├── subtitles/   scene_001.ass, …
-    ├── clips/       scene_001.mp4, … (per-scene rendered)
-    ├── concat.txt
-    └── my_news.mp4   ← final 9:16 video
-```
+## 🙏 Credits
 
-## 🤝 Contributing
-
-PRs welcome — please run `ruff check` and `pytest` before pushing.
-
-## 📝 License
-
-MIT — see [LICENSE](LICENSE).
+- Codebase gốc: [Pixelle-Video](https://github.com/AIDC-AI/Pixelle-Video) — AI 全自动短视频引擎 (AIDC-AI, Apache-2.0)
+- Cảm hứng pipeline: [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo), [NarratoAI](https://github.com/linyqh/NarratoAI), [Pixelle-MCP](https://github.com/AIDC-AI/Pixelle-MCP)
+- TTS: Microsoft Edge TTS (qua [edge-tts](https://github.com/rany2/edge-tts))
