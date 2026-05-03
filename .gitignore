@@ -19,47 +19,58 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
 
 # Virtual environments
-.venv/
 venv/
-env/
 ENV/
+env/
+.venv/
 
-# IDE
-.idea/
+# IDEs
 .vscode/
+.idea/
 *.swp
 *.swo
 *~
-.DS_Store
-
-# Environment
-.env
-.env.local
-*.env.local
-
-# Project artifacts
-output/
-projects/
-cache/
-.cache/
-*.log
-
-# Whisper / model cache
-models/
-*.bin
-*.pt
-.huggingface/
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.mypy_cache/
-.ruff_cache/
+.cursorrules
+.cursorignore
+.kiro/
 
 # OS
+.DS_Store
 Thumbs.db
-desktop.ini
+
+# Config files with sensitive data
+config.yaml
+config.yaml.bak
+*.yaml.bak
+.env
+
+# Logs
+*.log
+
+# Test outputs
+test_outputs/
+*.mp3
+*.wav
+*.bak
+test_*.py
+
+!bgm/default.mp3
+
+# Temp files
+temp/
+tmp/
+.cache/
+
+# MkDocs build output
+site/
+
+data
+output
+
+plans/
+examples/
+repositories/
+
+*.out
