@@ -394,23 +394,53 @@ def render_style_config(ai_video_tool):
         }
         type_specific_default = type_default_templates.get(selected_template_type, config_default_template)
 
+        # Build the set of template paths actually available for the active
+        # orientation + type combination so we can repair stale selections
+        # (e.g. switching from portrait → landscape leaves the previously
+        # picked portrait template in session_state, which the resolver then
+        # rejects with FileNotFoundError).
+        available_template_paths = []
+        for size, templates in grouped_templates.items():
+            for tpl in templates:
+                name = tpl.display_info.name
+                if name.startswith(('static_', 'image_', 'video_')):
+                    available_template_paths.append(tpl.template_path)
+
+        def _pick_default_template() -> str:
+            """Prefer canonical default if it exists, else first available."""
+            if type_specific_default in available_template_paths:
+                return type_specific_default
+            if available_template_paths:
+                return available_template_paths[0]
+            return type_specific_default
+
         # Reset selected template when orientation changes to keep the
         # current selection consistent with the active orientation filter.
         last_orientation = st.session_state.get("last_template_orientation")
         if last_orientation != selected_orientation:
-            st.session_state["selected_template"] = type_specific_default
+            st.session_state["selected_template"] = _pick_default_template()
             st.session_state["last_template_orientation"] = selected_orientation
-        
+
         # Initialize selected template in session state if not exists
         if 'selected_template' not in st.session_state:
-            st.session_state['selected_template'] = type_specific_default
-        
+            st.session_state['selected_template'] = _pick_default_template()
+
         # Track last selected template type to detect type changes
         last_template_type = st.session_state.get('last_template_type', None)
         if last_template_type != selected_template_type:
             # Template type changed, reset to type-specific default
-            st.session_state['selected_template'] = type_specific_default
+            st.session_state['selected_template'] = _pick_default_template()
             st.session_state['last_template_type'] = selected_template_type
+
+        # Also repair stale selections that survived from a previous run
+        # (e.g. config_default_template pointing at a path that does not
+        # exist for the current orientation). Without this, the resolver
+        # crashes the page with FileNotFoundError.
+        if (
+            available_template_paths
+            and st.session_state['selected_template'] not in available_template_paths
+        ):
+            st.session_state['selected_template'] = _pick_default_template()
         
         # Collect size groups and prepare tabs
         size_groups = []
