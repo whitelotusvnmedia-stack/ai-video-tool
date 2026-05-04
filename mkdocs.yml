@@ -1,10 +1,10 @@
 site_name: AI Video Tool
 site_description: AI Video Creator - Generate a short video in 3 minutes
 site_author: WhiteLotus Media
-site_url: https://AIDC-AI.github.io/AI Video Tool/
+site_url: https://whitelotusvnmedia-stack.github.io/ai-video-tool/
 
-repo_name: AIDC-AI/AI Video Tool
-repo_url: https://github.com/AIDC-AI/AI Video Tool
+repo_name: whitelotusvnmedia-stack/ai-video-tool
+repo_url: https://github.com/whitelotusvnmedia-stack/ai-video-tool
 edit_uri: edit/main/docs/
 
 copyright: Copyright &copy; 2025-2026 WhiteLotus Media &middot; Forked from Pixelle-Video by AIDC-AI (Apache-2.0)
@@ -164,7 +164,7 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/AIDC-AI/AI Video Tool
+      link: https://github.com/whitelotusvnmedia-stack/ai-video-tool
       name: GitHub Repository
 
 extra_css:

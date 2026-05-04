@@ -404,5 +404,5 @@ templates/
 
 ## 更多信息
 
-如有模板开发相关问题，欢迎在 [GitHub Issues](https://github.com/AIDC-AI/AI Video Tool/issues) 中提问。
+如有模板开发相关问题，欢迎在 [GitHub Issues](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues) 中提问。
 

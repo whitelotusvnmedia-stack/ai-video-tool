@@ -133,12 +133,12 @@ def render_faq_sidebar():
             # Add a link to GitHub issues for more help
             st.markdown(
                 f"💡 {tr('faq.more_help', fallback='Need more help?')} "
-                f"[GitHub Issues](https://github.com/AIDC-AI/AI Video Tool/issues)"
+                f"[GitHub Issues](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)"
             )
         else:
             # If FAQ cannot be loaded, only show the GitHub link
             st.markdown(f"### 💡 {tr('faq.more_help', fallback='Need help?')}")
             st.markdown(
-                f"[GitHub Issues](https://github.com/AIDC-AI/AI Video Tool/issues) | "
-                f"[Documentation](https://aidc-ai.github.io/AI Video Tool)"
+                f"[GitHub Issues](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues) | "
+                f"[Documentation](https://whitelotusvnmedia-stack.github.io/ai-video-tool)"
             )

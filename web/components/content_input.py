@@ -268,11 +268,11 @@ def render_version_info():
     with st.container(border=True):
         st.markdown(f"**{tr('version.title')}**")
         version = get_project_version()
-        github_url = "https://github.com/AIDC-AI/AI Video Tool"
+        github_url = "https://github.com/whitelotusvnmedia-stack/ai-video-tool"
         
         # Version and GitHub link in one line
-        github_url = "https://github.com/AIDC-AI/AI Video Tool"
-        badge_url = "https://img.shields.io/github/stars/AIDC-AI/AI Video Tool"
+        github_url = "https://github.com/whitelotusvnmedia-stack/ai-video-tool"
+        badge_url = "https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool"
 
         st.markdown(
             f'{tr("version.current")}: `{version}` &nbsp;&nbsp; '

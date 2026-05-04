@@ -40,7 +40,7 @@ pytest
 
 ## 提交 Issue
 
-遇到问题或有功能建议？请在 [GitHub Issues](https://github.com/AIDC-AI/AI Video Tool/issues) 提交。
+遇到问题或有功能建议？请在 [GitHub Issues](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues) 提交。
 
 ---
 

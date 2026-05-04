@@ -4,9 +4,9 @@
 
 **AI Video Creator - Generate a short video in 3 minutes**
 
-[![Stars](https://img.shields.io/github/stars/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/stargazers)
-[![Issues](https://img.shields.io/github/issues/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/issues)
-[![License](https://img.shields.io/github/license/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/blob/main/LICENSE)
+[![Stars](https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/stargazers)
+[![Issues](https://img.shields.io/github/issues/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
+[![License](https://img.shields.io/github/license/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE)
 
 </div>
 
@@ -52,7 +52,7 @@ Simply input a **topic**, and AI Video Tool will automatically:
 Ready to get started? Just three steps:
 
 1. **[Install AI Video Tool](getting-started/installation.md)** - Download and install the project
-   - 🪟 **Windows Users (Recommended)**: Use the [All-in-One Package](https://github.com/AIDC-AI/AI Video Tool/releases/latest), no Python installation required
+   - 🪟 **Windows Users (Recommended)**: Use the [All-in-One Package](https://github.com/whitelotusvnmedia-stack/ai-video-tool/releases/latest), no Python installation required
    - 💻 **macOS/Linux Users**: Install from source, see [Installation Guide](getting-started/installation.md)
 2. **[Configure Services](getting-started/configuration.md)** - Set up LLM and image generation services
 3. **[Create Your First Video](getting-started/quick-start.md)** - Start creating your first video
@@ -87,13 +87,13 @@ Thanks to these projects for their open source spirit! 🙏
 
 ## 📢 Feedback & Support
 
-- 🐛 **Found a bug**: Submit an [Issue](https://github.com/AIDC-AI/AI Video Tool/issues)
-- 💡 **Feature request**: Submit a [Feature Request](https://github.com/AIDC-AI/AI Video Tool/issues)
+- 🐛 **Found a bug**: Submit an [Issue](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
+- 💡 **Feature request**: Submit a [Feature Request](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
 - ⭐ **Give us a Star**: If this project helps you, please give us a star!
 
 ---
 
 ## 📝 License
 
-This project is licensed under the Apache License 2.0. See the [LICENSE](https://github.com/AIDC-AI/AI Video Tool/blob/main/LICENSE) file for details.
+This project is licensed under the Apache License 2.0. See the [LICENSE](https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE) file for details.
 
