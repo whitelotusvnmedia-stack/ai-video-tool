@@ -23,7 +23,12 @@ from web.i18n import tr
 from web.pipelines.base import PipelineUI, register_pipeline_ui
 
 # Import components
-from web.components.content_input import render_content_input, render_bgm_section, render_version_info
+from web.components.content_input import (
+    render_content_input,
+    render_bgm_section,
+    render_branding_section,
+    render_version_info,
+)
 from web.components.style_config import render_style_config
 from web.components.output_preview import render_output_preview
 
@@ -55,9 +60,12 @@ class StandardPipelineUI(PipelineUI):
             # Content input (mode, text, title, n_scenes)
             content_params = render_content_input()
             
-            # BGM selection (bgm_path, bgm_volume)
+            # BGM selection (bgm_path, bgm_volume, bgm_fade_in, bgm_fade_out)
             bgm_params = render_bgm_section()
-            
+
+            # Branding (logo overlay + intro/outro clips)
+            branding_params = render_branding_section()
+
             # Version info & GitHub link
             render_version_info()
         
@@ -77,7 +85,8 @@ class StandardPipelineUI(PipelineUI):
                 "pipeline": self.name,
                 **content_params,
                 **bgm_params,
-                **style_params
+                **branding_params,
+                **style_params,
             }
             
             # Render output preview (generate button, progress, video preview)

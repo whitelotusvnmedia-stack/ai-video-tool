@@ -740,11 +740,18 @@ class AssetBasedPipeline(LinearVideoPipeline):
             output=str(final_video_path),
             bgm_path=bgm_path,
             bgm_volume=bgm_volume,
-            bgm_mode=bgm_mode
+            bgm_mode=bgm_mode,
+            bgm_fade_in=float(context.request.get("bgm_fade_in", 0.0)),
+            bgm_fade_out=float(context.request.get("bgm_fade_out", 0.0)),
         )
-        
-        context.final_video_path = str(final_video_path)
-        context.storyboard.final_video_path = str(final_video_path)
+
+        # Apply optional logo / intro / outro overlays before publishing.
+        branded_path = self.apply_branding_post_processing(
+            str(final_video_path), context
+        )
+
+        context.final_video_path = branded_path
+        context.storyboard.final_video_path = branded_path
         
         logger.success(f"✅ Final video: {final_video_path}")
         

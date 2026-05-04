@@ -50,6 +50,18 @@ def render_single_output(ai_video_tool, video_params):
     split_mode = video_params.get("split_mode", "paragraph")
     bgm_path = video_params.get("bgm_path")
     bgm_volume = video_params.get("bgm_volume", 0.2)
+    bgm_fade_in = video_params.get("bgm_fade_in", 0.0)
+    bgm_fade_out = video_params.get("bgm_fade_out", 0.0)
+
+    # Branding (logo overlay + intro/outro clips)
+    logo_enabled = video_params.get("logo_enabled", False)
+    logo_path = video_params.get("logo_path")
+    logo_position = video_params.get("logo_position", "bottom-right")
+    logo_size_pct = video_params.get("logo_size_pct", 12.0)
+    logo_opacity = video_params.get("logo_opacity", 0.8)
+    logo_padding_pct = video_params.get("logo_padding_pct", 3.0)
+    intro_video = video_params.get("intro_video")
+    outro_video = video_params.get("outro_video")
     
     tts_mode = video_params.get("tts_inference_mode", "local")
     selected_voice = video_params.get("tts_voice")
@@ -136,9 +148,20 @@ def render_single_output(ai_video_tool, video_params):
                     "prompt_prefix": prompt_prefix,
                     "bgm_path": bgm_path,
                     "bgm_volume": bgm_volume if bgm_path else 0.2,
+                    "bgm_fade_in": bgm_fade_in if bgm_path else 0.0,
+                    "bgm_fade_out": bgm_fade_out if bgm_path else 0.0,
                     "progress_callback": update_progress,
                     "media_width": st.session_state.get('template_media_width'),
                     "media_height": st.session_state.get('template_media_height'),
+                    # Branding (logo overlay + intro/outro clips)
+                    "logo_enabled": logo_enabled,
+                    "logo_path": logo_path,
+                    "logo_position": logo_position,
+                    "logo_size_pct": logo_size_pct,
+                    "logo_opacity": logo_opacity,
+                    "logo_padding_pct": logo_padding_pct,
+                    "intro_video": intro_video,
+                    "outro_video": outro_video,
                 }
                 
                 # Add TTS parameters based on mode
@@ -254,9 +277,20 @@ def render_batch_output(ai_video_tool, video_params):
                 "prompt_prefix": video_params.get("prompt_prefix") or "",
                 "bgm_path": video_params.get("bgm_path"),
                 "bgm_volume": video_params.get("bgm_volume") or 0.2,
+                "bgm_fade_in": video_params.get("bgm_fade_in") or 0.0,
+                "bgm_fade_out": video_params.get("bgm_fade_out") or 0.0,
                 "tts_inference_mode": video_params.get("tts_inference_mode") or "local",
                 "media_width": video_params.get("media_width"),
                 "media_height": video_params.get("media_height"),
+                # Branding (logo overlay + intro/outro clips)
+                "logo_enabled": video_params.get("logo_enabled", False),
+                "logo_path": video_params.get("logo_path"),
+                "logo_position": video_params.get("logo_position", "bottom-right"),
+                "logo_size_pct": video_params.get("logo_size_pct", 12.0),
+                "logo_opacity": video_params.get("logo_opacity", 0.8),
+                "logo_padding_pct": video_params.get("logo_padding_pct", 3.0),
+                "intro_video": video_params.get("intro_video"),
+                "outro_video": video_params.get("outro_video"),
             }
             
             # Add TTS parameters based on mode (only add non-None values)
