@@ -15,13 +15,20 @@ Configuration schema with Pydantic models
 
 Single source of truth for all configuration defaults and validation.
 """
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
 class LLMConfig(BaseModel):
     """LLM configuration"""
-    api_key: str = Field(default="", description="LLM API Key")
+    api_key: str = Field(default="", description="LLM API Key (single key, primary)")
+    api_keys: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Optional pool of API keys for round-robin failover when the "
+            "primary key hits a 429/quota error. Each key is tried in order."
+        ),
+    )
     base_url: str = Field(default="", description="LLM API Base URL")
     model: str = Field(default="", description="LLM Model Name")
 

@@ -110,15 +110,30 @@ class ConfigManager:
         """Get LLM configuration as dict"""
         return {
             "api_key": self.config.llm.api_key,
+            "api_keys": list(self.config.llm.api_keys),
             "base_url": self.config.llm.base_url,
             "model": self.config.llm.model,
         }
-    
-    def set_llm_config(self, api_key: str, base_url: str, model: str):
-        """Set LLM configuration"""
+
+    def set_llm_config(
+        self,
+        api_key: str,
+        base_url: str,
+        model: str,
+        api_keys: Optional[list] = None,
+    ):
+        """Set LLM configuration
+
+        Args:
+            api_key: Primary API key (used when api_keys is empty).
+            base_url: LLM API base URL.
+            model: Model name.
+            api_keys: Optional list of additional keys for round-robin failover.
+        """
         self.update({
             "llm": {
                 "api_key": api_key,
+                "api_keys": list(api_keys or []),
                 "base_url": base_url,
                 "model": model,
             }

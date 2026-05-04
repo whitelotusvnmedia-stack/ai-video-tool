@@ -105,6 +105,29 @@ def render_advanced_settings():
                     help=tr("settings.llm.api_key_help"),
                     key=f"llm_api_key_input_{selected_preset}"
                 )
+
+                # Multi-key pool for round-robin failover (Phase A upgrade).
+                # The user pastes additional keys (one per line). When the
+                # primary key hits a 429/quota error the LLM service rotates
+                # to the next available key automatically.
+                pool_default = "\n".join(current_llm.get("api_keys", []) or [])
+                pool_textarea_value = st.text_area(
+                    tr("settings.llm.api_keys_pool"),
+                    value=pool_default,
+                    height=110,
+                    help=tr("settings.llm.api_keys_pool_help"),
+                    placeholder=tr("settings.llm.api_keys_pool_placeholder"),
+                    key=f"llm_api_keys_pool_input_{selected_preset}",
+                )
+                llm_api_keys_pool = [
+                    line.strip()
+                    for line in pool_textarea_value.splitlines()
+                    if line.strip()
+                ]
+                if llm_api_keys_pool:
+                    st.caption(
+                        tr("settings.llm.api_keys_pool_count", n=len(llm_api_keys_pool))
+                    )
                 
                 # Base URL (use unique key based on preset to force refresh)
                 llm_base_url = st.text_input(
@@ -303,7 +326,12 @@ def render_advanced_settings():
                     if not (llm_api_key and llm_base_url and llm_model):
                         st.error(tr("status.llm_config_incomplete"))
                     else:
-                        config_manager.set_llm_config(llm_api_key, llm_base_url, llm_model)
+                        config_manager.set_llm_config(
+                            llm_api_key,
+                            llm_base_url,
+                            llm_model,
+                            api_keys=llm_api_keys_pool,
+                        )
                     
                     # Save ComfyUI configuration (optional fields, always save what's provided)
                     # Convert checkbox to instance type: True -> "plus", False -> ""
