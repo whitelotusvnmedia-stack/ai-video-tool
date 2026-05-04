@@ -238,9 +238,36 @@ def render_bgm_section(key_prefix=""):
                 key=f"{key_prefix}bgm_volume_slider",
                 help=tr("bgm.volume_help")
             )
+
+            # BGM fade controls (in / out) — Tier 2 upgrade.
+            fade_col_in, fade_col_out = st.columns(2)
+            with fade_col_in:
+                bgm_fade_in = st.slider(
+                    tr("bgm.fade_in"),
+                    min_value=0.0,
+                    max_value=10.0,
+                    value=1.5,
+                    step=0.5,
+                    format="%.1fs",
+                    key=f"{key_prefix}bgm_fade_in_slider",
+                    help=tr("bgm.fade_in_help"),
+                )
+            with fade_col_out:
+                bgm_fade_out = st.slider(
+                    tr("bgm.fade_out"),
+                    min_value=0.0,
+                    max_value=10.0,
+                    value=2.0,
+                    step=0.5,
+                    format="%.1fs",
+                    key=f"{key_prefix}bgm_fade_out_slider",
+                    help=tr("bgm.fade_out_help"),
+                )
         else:
             bgm_volume = 0.2  # Default value when no BGM selected
-        
+            bgm_fade_in = 0.0
+            bgm_fade_out = 0.0
+
         # BGM preview button (only if BGM is not "None")
         if bgm_choice != tr("bgm.none"):
             if st.button(tr("bgm.preview"), key=f"{key_prefix}preview_bgm", use_container_width=True):
@@ -253,14 +280,152 @@ def render_bgm_section(key_prefix=""):
                         st.error(tr("bgm.preview_failed", file=bgm_choice))
                 except Exception as e:
                     st.error(f"{tr('bgm.preview_failed', file=bgm_choice)}: {e}")
-        
+
         # Use full filename for bgm_path (including extension)
         bgm_path = None if bgm_choice == tr("bgm.none") else bgm_choice
-    
+
     return {
         "bgm_path": bgm_path,
-        "bgm_volume": bgm_volume
+        "bgm_volume": bgm_volume,
+        "bgm_fade_in": bgm_fade_in,
+        "bgm_fade_out": bgm_fade_out,
     }
+
+
+def render_branding_section(key_prefix: str = ""):
+    """Render branding controls: logo overlay + intro/outro clips.
+
+    Returns:
+        Dict with the user-selected values; safe to spread directly
+        into the pipeline `**kwargs`.
+    """
+    import os
+    from pathlib import Path
+
+    branding: dict = {
+        "logo_enabled": False,
+        "logo_path": None,
+        "logo_position": "bottom-right",
+        "logo_size_pct": 12.0,
+        "logo_opacity": 0.8,
+        "logo_padding_pct": 3.0,
+        "intro_video": None,
+        "outro_video": None,
+    }
+
+    with st.container(border=True):
+        st.markdown(f"**{tr('section.branding')}**")
+
+        with st.expander(tr("branding.help_title"), expanded=False):
+            st.markdown(tr("branding.help_body"))
+
+        # ----- Logo overlay ------------------------------------------------
+        logo_enabled = st.checkbox(
+            tr("branding.logo_enabled"),
+            value=False,
+            help=tr("branding.logo_enabled_help"),
+            key=f"{key_prefix}logo_enabled",
+        )
+        branding["logo_enabled"] = logo_enabled
+
+        if logo_enabled:
+            uploaded = st.file_uploader(
+                tr("branding.logo_upload"),
+                type=["png", "jpg", "jpeg", "webp"],
+                key=f"{key_prefix}logo_uploader",
+                help=tr("branding.logo_upload_help"),
+            )
+            if uploaded is not None:
+                # Persist the uploaded file to a stable cache directory so
+                # the FFmpeg post-process step can find it on disk.
+                cache_dir = Path.home() / ".ai_video_tool" / "logo_cache"
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                safe_name = uploaded.name.replace("/", "_").replace("\\", "_")
+                cache_path = cache_dir / safe_name
+                cache_path.write_bytes(uploaded.getbuffer())
+                branding["logo_path"] = str(cache_path)
+
+            if branding["logo_path"] and os.path.exists(branding["logo_path"]):
+                st.image(branding["logo_path"], width=120, caption=tr("branding.logo_preview"))
+
+            position_options = [
+                "bottom-right", "bottom-left", "top-right", "top-left", "center",
+            ]
+            branding["logo_position"] = st.selectbox(
+                tr("branding.logo_position"),
+                options=position_options,
+                index=0,
+                format_func=lambda v: tr(f"branding.position.{v}"),
+                key=f"{key_prefix}logo_position",
+                help=tr("branding.logo_position_help"),
+            )
+
+            size_col, opacity_col, padding_col = st.columns(3)
+            with size_col:
+                branding["logo_size_pct"] = st.slider(
+                    tr("branding.logo_size"),
+                    min_value=4.0, max_value=40.0,
+                    value=12.0, step=1.0, format="%.0f%%",
+                    key=f"{key_prefix}logo_size_pct",
+                    help=tr("branding.logo_size_help"),
+                )
+            with opacity_col:
+                branding["logo_opacity"] = st.slider(
+                    tr("branding.logo_opacity"),
+                    min_value=0.1, max_value=1.0,
+                    value=0.85, step=0.05, format="%.2f",
+                    key=f"{key_prefix}logo_opacity",
+                    help=tr("branding.logo_opacity_help"),
+                )
+            with padding_col:
+                branding["logo_padding_pct"] = st.slider(
+                    tr("branding.logo_padding"),
+                    min_value=0.0, max_value=15.0,
+                    value=3.0, step=0.5, format="%.1f%%",
+                    key=f"{key_prefix}logo_padding_pct",
+                    help=tr("branding.logo_padding_help"),
+                )
+
+        # ----- Intro / outro clips -----------------------------------------
+        st.markdown("---")
+        intro_outro_enabled = st.checkbox(
+            tr("branding.intro_outro_enabled"),
+            value=False,
+            help=tr("branding.intro_outro_help"),
+            key=f"{key_prefix}intro_outro_enabled",
+        )
+        if intro_outro_enabled:
+            intro_col, outro_col = st.columns(2)
+            with intro_col:
+                intro_upload = st.file_uploader(
+                    tr("branding.intro_upload"),
+                    type=["mp4", "mov", "webm", "mkv"],
+                    key=f"{key_prefix}intro_upload",
+                    help=tr("branding.intro_help"),
+                )
+                if intro_upload is not None:
+                    cache_dir = Path.home() / ".ai_video_tool" / "intro_cache"
+                    cache_dir.mkdir(parents=True, exist_ok=True)
+                    safe_name = intro_upload.name.replace("/", "_").replace("\\", "_")
+                    cache_path = cache_dir / safe_name
+                    cache_path.write_bytes(intro_upload.getbuffer())
+                    branding["intro_video"] = str(cache_path)
+            with outro_col:
+                outro_upload = st.file_uploader(
+                    tr("branding.outro_upload"),
+                    type=["mp4", "mov", "webm", "mkv"],
+                    key=f"{key_prefix}outro_upload",
+                    help=tr("branding.outro_help"),
+                )
+                if outro_upload is not None:
+                    cache_dir = Path.home() / ".ai_video_tool" / "outro_cache"
+                    cache_dir.mkdir(parents=True, exist_ok=True)
+                    safe_name = outro_upload.name.replace("/", "_").replace("\\", "_")
+                    cache_path = cache_dir / safe_name
+                    cache_path.write_bytes(outro_upload.getbuffer())
+                    branding["outro_video"] = str(cache_path)
+
+    return branding
 
 
 def render_version_info():
@@ -268,11 +433,11 @@ def render_version_info():
     with st.container(border=True):
         st.markdown(f"**{tr('version.title')}**")
         version = get_project_version()
-        github_url = "https://github.com/AIDC-AI/AI Video Tool"
+        github_url = "https://github.com/whitelotusvnmedia-stack/ai-video-tool"
         
         # Version and GitHub link in one line
-        github_url = "https://github.com/AIDC-AI/AI Video Tool"
-        badge_url = "https://img.shields.io/github/stars/AIDC-AI/AI Video Tool"
+        github_url = "https://github.com/whitelotusvnmedia-stack/ai-video-tool"
+        badge_url = "https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool"
 
         st.markdown(
             f'{tr("version.current")}: `{version}` &nbsp;&nbsp; '

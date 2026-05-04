@@ -24,6 +24,11 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel
 from loguru import logger
 
+from ai_video_tool.services.key_rotator import (
+    is_quota_error,
+    llm_key_rotator,
+)
+
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -80,6 +85,23 @@ class LLMService:
         from ai_video_tool.config import config_manager
         return getattr(config_manager.config.llm, key, default)
     
+    def _sync_rotator(self) -> None:
+        """Sync the module-level key rotator with the current config.
+
+        Called on every request so that hot-reloads of `llm.api_keys` from
+        the settings UI take effect immediately.
+        """
+        configured = self._get_config_value("api_keys", []) or []
+        # Only rotate when at least one key is configured. The single
+        # `api_key` field is treated as a fallback (single-key mode).
+        if configured:
+            current = [s["key_suffix"] for s in llm_key_rotator.status()]
+            new_suffixes = [k.strip()[-6:] for k in configured if k and k.strip()]
+            if current != new_suffixes:
+                llm_key_rotator.set_keys(list(configured))
+        elif llm_key_rotator.has_keys:
+            llm_key_rotator.set_keys([])
+
     def _create_client(
         self,
         api_key: Optional[str] = None,
@@ -95,13 +117,20 @@ class LLMService:
         Returns:
             AsyncOpenAI client instance
         """
-        # Get API key (priority: parameter > config)
-        final_api_key = (
-            api_key
-            or self._get_config_value("api_key")
-            or "dummy-key"  # Ollama doesn't need real key
-        )
-        
+        # Refresh the rotator from config (cheap; no-op if unchanged).
+        self._sync_rotator()
+
+        # Get API key (priority: explicit param > rotator > single config key > dummy).
+        if api_key:
+            final_api_key = api_key
+        else:
+            rotated = llm_key_rotator.acquire()
+            final_api_key = (
+                rotated
+                or self._get_config_value("api_key")
+                or "dummy-key"  # Ollama doesn't need real key
+            )
+
         # Get base URL (priority: parameter > config)
         final_base_url = (
             base_url
@@ -159,32 +188,45 @@ class LLMService:
             )
             print(review.title)  # Structured access
         """
-        # Create client (new instance each time to support parameter overrides)
-        client = self._create_client(api_key=api_key, base_url=base_url)
-        
         # Get model (priority: parameter > config)
         final_model = (
             model
             or self._get_config_value("model")
             or "gpt-3.5-turbo"  # Default fallback
         )
-        
-        logger.debug(f"LLM call: model={final_model}, base_url={client.base_url}, response_type={response_type}")
-        
-        try:
-            if response_type is not None:
-                # Structured output mode - try beta.chat.completions.parse first
-                return await self._call_with_structured_output(
-                    client=client,
-                    model=final_model,
-                    prompt=prompt,
-                    response_type=response_type,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    **kwargs
-                )
-            else:
-                # Standard text output mode
+
+        # Sync rotator from config so we know how many keys are configured.
+        self._sync_rotator()
+
+        # Determine retry budget: if a key pool is configured (and no explicit
+        # api_key was passed in), allow up to one retry per key on quota errors.
+        max_attempts = 1
+        if api_key is None and llm_key_rotator.has_keys:
+            max_attempts = max(1, llm_key_rotator.size)
+
+        last_error: Optional[BaseException] = None
+        for attempt in range(max_attempts):
+            client = self._create_client(api_key=api_key, base_url=base_url)
+            current_key_used = client.api_key  # capture for cool-down on quota error
+
+            logger.debug(
+                f"LLM call attempt {attempt + 1}/{max_attempts}: "
+                f"model={final_model}, base_url={client.base_url}, "
+                f"response_type={response_type}"
+            )
+
+            try:
+                if response_type is not None:
+                    return await self._call_with_structured_output(
+                        client=client,
+                        model=final_model,
+                        prompt=prompt,
+                        response_type=response_type,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        **kwargs
+                    )
+
                 response = await client.chat.completions.create(
                     model=final_model,
                     messages=[{"role": "user", "content": prompt}],
@@ -192,15 +234,42 @@ class LLMService:
                     max_tokens=max_tokens,
                     **kwargs
                 )
-                
                 result = response.choices[0].message.content
                 logger.debug(f"LLM response length: {len(result)} chars")
-                
                 return result
-        
-        except Exception as e:
-            logger.error(f"LLM call error (model={final_model}, base_url={client.base_url}): {e}")
-            raise
+
+            except Exception as e:
+                last_error = e
+                # If this looks like a quota/429 error AND a key pool is
+                # configured, cool the offending key down and retry with
+                # the next one.
+                if (
+                    api_key is None
+                    and llm_key_rotator.has_keys
+                    and is_quota_error(e)
+                    and attempt + 1 < max_attempts
+                ):
+                    suffix = current_key_used[-6:] if current_key_used else "?"
+                    logger.warning(
+                        f"LLM key ...{suffix} hit quota/429; "
+                        f"cooling down and rotating to next key "
+                        f"(attempt {attempt + 1}/{max_attempts})"
+                    )
+                    llm_key_rotator.report_quota_error(current_key_used)
+                    continue
+
+                logger.error(
+                    f"LLM call error (model={final_model}, base_url={client.base_url}): {e}"
+                )
+                raise
+
+        # All retries exhausted; surface the last error.
+        if last_error is not None:
+            logger.error(
+                f"LLM call exhausted {max_attempts} key rotations; last error: {last_error}"
+            )
+            raise last_error
+        raise RuntimeError("LLM call failed without a captured exception")
     
     async def _call_with_structured_output(
         self,

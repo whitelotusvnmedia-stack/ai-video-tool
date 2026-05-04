@@ -18,7 +18,9 @@ It introduces `PipelineContext` for state management and `LinearVideoPipeline` f
 process orchestration.
 """
 
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional, List, Dict, Any, Callable
 from loguru import logger
 
@@ -151,6 +153,116 @@ class LinearVideoPipeline(BasePipeline):
     async def post_production(self, ctx: PipelineContext):
         """Step 7: Concatenate videos and add BGM."""
         pass
+
+    # ---------------------------------------------------------------- helpers
+    def apply_branding_post_processing(
+        self,
+        video_path: str,
+        ctx: PipelineContext,
+    ) -> str:
+        """Convenience wrapper for the standalone branding helper."""
+        return apply_branding_post_processing(video_path, ctx.params)
+
+
+# ============================================================================
+# Standalone branding helper (also used by pipelines not derived from
+# LinearVideoPipeline, e.g. CustomPipeline -> BasePipeline).
+# ============================================================================
+def apply_branding_post_processing(
+    video_path: str,
+    params: Dict[str, Any],
+) -> str:
+    """Apply optional branding effects (intro/outro, logo overlay).
+
+    Reads optional parameters from ``params``:
+
+    - ``intro_video`` (str): path to a clip prepended to the video.
+    - ``outro_video`` (str): path to a clip appended to the video.
+    - ``logo_enabled`` (bool): whether to overlay a logo (default False).
+    - ``logo_path`` (str): logo image path. Required if ``logo_enabled``.
+    - ``logo_position`` (str): one of ``top-left``, ``top-right``,
+      ``bottom-left``, ``bottom-right``, ``center``. Default ``bottom-right``.
+    - ``logo_size_pct`` (float): logo width as % of video width. Default 12.
+    - ``logo_opacity`` (float): 0.0 - 1.0. Default 0.8.
+    - ``logo_padding_pct`` (float): edge padding %. Default 3.0.
+
+    Returns the path to the post-processed video (may be the same path if
+    no branding is applied).
+    """
+    from ai_video_tool.services.video import VideoService
+
+    intro = params.get("intro_video")
+    outro = params.get("outro_video")
+    logo_enabled = bool(params.get("logo_enabled", False))
+    logo_path = params.get("logo_path")
+
+    if not (intro or outro or (logo_enabled and logo_path)):
+        return video_path
+
+    video_service = VideoService()
+    current = video_path
+
+    # Step 1: intro / outro -----------------------------------------------
+    if intro or outro:
+        intro_resolved = str(intro) if intro and os.path.exists(intro) else None
+        outro_resolved = str(outro) if outro and os.path.exists(outro) else None
+        if intro_resolved or outro_resolved:
+            tmp_path = str(Path(current).with_name(
+                Path(current).stem + "_with_intro_outro.mp4"
+            ))
+            logger.info(
+                f"Applying intro/outro: intro={bool(intro_resolved)} "
+                f"outro={bool(outro_resolved)} -> {tmp_path}"
+            )
+            video_service.prepend_intro_outro(
+                main_video=current,
+                output=tmp_path,
+                intro_video=intro_resolved,
+                outro_video=outro_resolved,
+            )
+            current = tmp_path
+        else:
+            logger.warning(
+                "intro_video / outro_video provided but file(s) not found; skipping"
+            )
+
+    # Step 2: logo overlay ------------------------------------------------
+    if logo_enabled and logo_path and os.path.exists(logo_path):
+        tmp_path = str(Path(current).with_name(
+            Path(current).stem + "_with_logo.mp4"
+        ))
+        logger.info(f"Applying logo overlay: {logo_path} -> {tmp_path}")
+        video_service.add_logo_overlay(
+            video=current,
+            logo_path=str(logo_path),
+            output=tmp_path,
+            position=params.get("logo_position", "bottom-right"),
+            size_pct=float(params.get("logo_size_pct", 12.0)),
+            opacity=float(params.get("logo_opacity", 0.8)),
+            padding_pct=float(params.get("logo_padding_pct", 3.0)),
+        )
+        current = tmp_path
+    elif logo_enabled and (not logo_path or not os.path.exists(str(logo_path))):
+        logger.warning(
+            "logo_enabled=True but logo_path missing or not found; skipping overlay"
+        )
+
+    # If branding produced a new file, replace the canonical output path so
+    # downstream consumers (HistoryManager, etc.) see the branded video at
+    # the original location.
+    if current != video_path:
+        try:
+            import shutil
+            shutil.move(current, video_path)
+            logger.info(f"Branded video promoted to canonical path: {video_path}")
+            return video_path
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                f"Could not move branded video to canonical path "
+                f"({exc}); using {current}"
+            )
+            return current
+    return current
         
     async def finalize(self, ctx: PipelineContext) -> VideoGenerationResult:
         """Step 8: Create result object and persist metadata."""

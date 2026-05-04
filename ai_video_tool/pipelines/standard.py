@@ -406,7 +406,7 @@ class StandardPipeline(LinearVideoPipeline):
                 logger.info(f"✅ Frame {i+1} completed ({processed_frame.duration:.2f}s)")
 
     async def post_production(self, ctx: PipelineContext):
-        """Step 7: Concatenate videos and add BGM."""
+        """Step 7: Concatenate videos, add BGM, and apply branding overlays."""
         self._report_progress(ctx.progress_callback, "concatenating", 0.85)
         
         storyboard = ctx.storyboard
@@ -419,12 +419,19 @@ class StandardPipeline(LinearVideoPipeline):
             output=ctx.final_video_path,
             bgm_path=ctx.params.get("bgm_path"),
             bgm_volume=ctx.params.get("bgm_volume", 0.2),
-            bgm_mode=ctx.params.get("bgm_mode", "loop")
+            bgm_mode=ctx.params.get("bgm_mode", "loop"),
+            bgm_fade_in=float(ctx.params.get("bgm_fade_in", 0.0)),
+            bgm_fade_out=float(ctx.params.get("bgm_fade_out", 0.0)),
         )
-        
+
+        # Apply optional logo overlay / intro / outro before publishing.
+        final_video_path = self.apply_branding_post_processing(
+            final_video_path, ctx
+        )
+
         storyboard.final_video_path = final_video_path
         storyboard.completed_at = datetime.now()
-        
+
         # Copy to user-specified path if provided
         user_specified_output = ctx.params.get("output_path")
         if user_specified_output:

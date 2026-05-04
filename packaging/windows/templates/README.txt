@@ -89,9 +89,9 @@ Solution: Re-extract the package completely, don't move files
   Support
 ========================================
 
-GitHub: https://github.com/AIDC-AI/AI Video Tool
-Documentation: https://aidc-ai.github.io/AI Video Tool
-Issues: https://github.com/AIDC-AI/AI Video Tool/issues
+GitHub: https://github.com/whitelotusvnmedia-stack/ai-video-tool
+Documentation: https://whitelotusvnmedia-stack.github.io/ai-video-tool
+Issues: https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues
 
 ========================================
   License

@@ -287,9 +287,38 @@ def render_style_config(ai_video_tool):
         # Import template utilities
         from ai_video_tool.utils.template_util import get_templates_grouped_by_size_and_type, get_template_type
         
+        # ----------------------------------------------------------------
+        # Orientation selector (Phase A upgrade): one-click filter to
+        # narrow templates to portrait / landscape / square. The original
+        # per-tab navigation still works inside the expander, but most
+        # users only need to pick the aspect ratio they upload to.
+        # ----------------------------------------------------------------
+        orientation_options = {
+            "all":       tr("orientation.all"),
+            "portrait":  tr("orientation.portrait"),
+            "landscape": tr("orientation.landscape"),
+            "square":    tr("orientation.square"),
+        }
+        selected_orientation = st.radio(
+            tr("orientation.label"),
+            options=list(orientation_options.keys()),
+            format_func=lambda v: orientation_options[v],
+            index=1,  # Default: portrait (9:16) — best for Shorts/TikTok.
+            horizontal=True,
+            key="template_orientation_filter",
+            help=tr("orientation.help"),
+        )
+
+        # Map orientation -> canonical resolution prefix used in template paths.
+        ORIENTATION_RESOLUTION = {
+            "portrait":  "1080x1920",
+            "landscape": "1920x1080",
+            "square":    "1080x1080",
+        }
+
         # Template type selector
         st.markdown(f"**{tr('template.type_selector')}**")
-        
+
         template_type_options = {
             'static': tr('template.type.static'),
             'image': tr('template.type.image'),
@@ -317,7 +346,20 @@ def render_style_config(ai_video_tool):
         
         # Get templates grouped by size, filtered by selected type
         grouped_templates = get_templates_grouped_by_size_and_type(selected_template_type)
-        
+
+        # Apply orientation filter (Phase A upgrade). When the user picks a
+        # specific orientation (portrait/landscape/square), narrow the
+        # `grouped_templates` dict to only the matching resolution. This
+        # keeps the gallery focused on a single aspect ratio.
+        if selected_orientation != "all":
+            target_resolution = ORIENTATION_RESOLUTION.get(selected_orientation)
+            if target_resolution:
+                grouped_templates = {
+                    size: tpl
+                    for size, tpl in grouped_templates.items()
+                    if size == target_resolution
+                }
+
         if not grouped_templates:
             st.warning(f"No {template_type_options[selected_template_type]} templates found. Please select a different type or add templates.")
             st.stop()
@@ -337,24 +379,68 @@ def render_style_config(ai_video_tool):
         if config_default_template == "1080x1920/default.html":
             config_default_template = "1080x1920/image_default.html"
         
-        # Determine type-specific default template
+        # Determine type-specific default template (orientation-aware).
+        # Phase A upgrade: when the user picks a specific orientation, the
+        # default jumps straight to the canonical template for that aspect
+        # ratio instead of always defaulting to 1080x1920.
+        if selected_orientation != "all":
+            res_prefix = ORIENTATION_RESOLUTION.get(selected_orientation, "1080x1920")
+        else:
+            res_prefix = "1080x1920"
         type_default_templates = {
-            'static': '1080x1920/static_default.html',
-            'image': '1080x1920/image_default.html',
-            'video': '1080x1920/video_default.html'
+            'static': f'{res_prefix}/static_default.html',
+            'image':  f'{res_prefix}/image_default.html',
+            'video':  f'{res_prefix}/video_default.html',
         }
         type_specific_default = type_default_templates.get(selected_template_type, config_default_template)
-        
+
+        # Build the set of template paths actually available for the active
+        # orientation + type combination so we can repair stale selections
+        # (e.g. switching from portrait → landscape leaves the previously
+        # picked portrait template in session_state, which the resolver then
+        # rejects with FileNotFoundError).
+        available_template_paths = []
+        for size, templates in grouped_templates.items():
+            for tpl in templates:
+                name = tpl.display_info.name
+                if name.startswith(('static_', 'image_', 'video_')):
+                    available_template_paths.append(tpl.template_path)
+
+        def _pick_default_template() -> str:
+            """Prefer canonical default if it exists, else first available."""
+            if type_specific_default in available_template_paths:
+                return type_specific_default
+            if available_template_paths:
+                return available_template_paths[0]
+            return type_specific_default
+
+        # Reset selected template when orientation changes to keep the
+        # current selection consistent with the active orientation filter.
+        last_orientation = st.session_state.get("last_template_orientation")
+        if last_orientation != selected_orientation:
+            st.session_state["selected_template"] = _pick_default_template()
+            st.session_state["last_template_orientation"] = selected_orientation
+
         # Initialize selected template in session state if not exists
         if 'selected_template' not in st.session_state:
-            st.session_state['selected_template'] = type_specific_default
-        
+            st.session_state['selected_template'] = _pick_default_template()
+
         # Track last selected template type to detect type changes
         last_template_type = st.session_state.get('last_template_type', None)
         if last_template_type != selected_template_type:
             # Template type changed, reset to type-specific default
-            st.session_state['selected_template'] = type_specific_default
+            st.session_state['selected_template'] = _pick_default_template()
             st.session_state['last_template_type'] = selected_template_type
+
+        # Also repair stale selections that survived from a previous run
+        # (e.g. config_default_template pointing at a path that does not
+        # exist for the current orientation). Without this, the resolver
+        # crashes the page with FileNotFoundError.
+        if (
+            available_template_paths
+            and st.session_state['selected_template'] not in available_template_paths
+        ):
+            st.session_state['selected_template'] = _pick_default_template()
         
         # Collect size groups and prepare tabs
         size_groups = []

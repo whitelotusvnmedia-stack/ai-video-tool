@@ -107,7 +107,9 @@ class VideoService:
         method: Literal["demuxer", "filter"] = "demuxer",
         bgm_path: Optional[str] = None,
         bgm_volume: float = 0.2,
-        bgm_mode: Literal["once", "loop"] = "loop"
+        bgm_mode: Literal["once", "loop"] = "loop",
+        bgm_fade_in: float = 0.0,
+        bgm_fade_out: float = 0.0,
     ) -> str:
         """
         Concatenate multiple videos into one
@@ -162,7 +164,9 @@ class VideoService:
                 bgm_path=bgm_path,
                 output=output,
                 volume=bgm_volume,
-                mode=bgm_mode
+                mode=bgm_mode,
+                fade_in=bgm_fade_in,
+                fade_out=bgm_fade_out,
             )
             
             # Clean up temp file
@@ -693,7 +697,7 @@ class VideoService:
     ) -> str:
         """
         Add background music to video
-        
+
         Args:
             video: Video file path
             bgm: Background music file path
@@ -701,42 +705,57 @@ class VideoService:
             bgm_volume: BGM volume relative to original (0.0 to 1.0+)
             loop: If True, loop BGM to match video duration
             fade_in: BGM fade-in duration in seconds
-            fade_out: BGM fade-out duration in seconds (not yet implemented)
-        
+            fade_out: BGM fade-out duration in seconds; applied at the very
+                end of the video (start_time = duration - fade_out).
+
         Returns:
             Path to the output video file
-        
+
         Raises:
             RuntimeError: If FFmpeg execution fails
-        
+
         Note:
             - BGM is mixed with original video audio
             - If loop=True, BGM repeats until video ends
             - Fade effects are applied to BGM only
         """
-        logger.info(f"Adding BGM to video (volume={bgm_volume}, loop={loop})")
-        
+        logger.info(
+            f"Adding BGM to video (volume={bgm_volume}, loop={loop}, "
+            f"fade_in={fade_in}, fade_out={fade_out})"
+        )
+
         try:
             input_video = ffmpeg.input(video)
-            
+
             # Configure BGM input with looping if needed
             bgm_input = ffmpeg.input(
                 bgm,
                 stream_loop=-1 if loop else 0  # -1 = infinite loop
             )
-            
+
             # Apply volume adjustment to BGM
             bgm_audio = bgm_input.audio.filter('volume', bgm_volume)
-            
-            # Apply fade effects if specified
+
+            # Apply fade-in
             if fade_in > 0:
                 bgm_audio = bgm_audio.filter('afade', type='in', duration=fade_in)
-            # Note: fade_out at the end requires knowing the duration, which is complex
-            # For now, we skip fade_out in this implementation
-            # A more advanced implementation would need to:
-            # 1. Get video duration
-            # 2. Calculate fade_out start time
-            # 3. Apply fade filter with specific start_time
+
+            # Apply fade-out by anchoring it to the video duration so it lands
+            # exactly at the end of the final video.
+            if fade_out > 0:
+                try:
+                    video_duration = self._get_video_duration(video)
+                    fade_out_start = max(0.0, video_duration - fade_out)
+                    bgm_audio = bgm_audio.filter(
+                        'afade',
+                        type='out',
+                        start_time=fade_out_start,
+                        duration=fade_out,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        f"Could not compute fade-out start time, skipping: {exc}"
+                    )
             
             # Mix original audio with BGM
             mixed_audio = ffmpeg.filter(
@@ -773,27 +792,31 @@ class VideoService:
         bgm_path: str,
         output: str,
         volume: float = 0.2,
-        mode: Literal["once", "loop"] = "loop"
+        mode: Literal["once", "loop"] = "loop",
+        fade_in: float = 0.0,
+        fade_out: float = 0.0,
     ) -> str:
         """
         Internal helper to add BGM to video with path resolution
-        
+
         Args:
             video: Video file path
             bgm_path: BGM path (can be preset name or custom path)
             output: Output file path
             volume: BGM volume (0.0-1.0)
             mode: "once" or "loop"
-        
+            fade_in: BGM fade-in duration (seconds)
+            fade_out: BGM fade-out duration (seconds)
+
         Returns:
             Path to output video
-        
+
         Raises:
             FileNotFoundError: If BGM file not found
         """
         # Resolve BGM path (raises FileNotFoundError if not found)
         resolved_bgm = self._resolve_bgm_path(bgm_path)
-        
+
         # Add BGM using existing method
         loop = (mode == "loop")
         return self.add_bgm(
@@ -802,9 +825,176 @@ class VideoService:
             output=output,
             bgm_volume=volume,
             loop=loop,
-            fade_in=0.0
+            fade_in=fade_in,
+            fade_out=fade_out,
         )
     
+    def add_logo_overlay(
+        self,
+        video: str,
+        logo_path: str,
+        output: str,
+        position: Literal[
+            "top-left", "top-right", "bottom-left", "bottom-right", "center"
+        ] = "bottom-right",
+        size_pct: float = 12.0,
+        opacity: float = 0.8,
+        padding_pct: float = 3.0,
+    ) -> str:
+        """Overlay a logo image (PNG, JPG, etc.) onto a video.
+
+        Args:
+            video: Source video path. Audio track is preserved untouched.
+            logo_path: Logo image path. PNG with transparency is preferred.
+            output: Output video path.
+            position: Where to place the logo. One of
+                ``top-left``, ``top-right``, ``bottom-left``, ``bottom-right``, ``center``.
+            size_pct: Logo width as a percentage of video width (1-100).
+                Default 12% works well for both 9:16 and 16:9 outputs.
+            opacity: Logo opacity, 0.0-1.0. Default 0.8.
+            padding_pct: Distance from the chosen edge as a percentage of
+                the smaller video dimension. Ignored for ``center``.
+
+        Returns:
+            Path to the output video file.
+
+        Raises:
+            FileNotFoundError: If video or logo_path does not exist.
+            RuntimeError: If FFmpeg execution fails.
+        """
+        if not os.path.exists(video):
+            raise FileNotFoundError(f"Source video not found: {video}")
+        if not os.path.exists(logo_path):
+            raise FileNotFoundError(f"Logo image not found: {logo_path}")
+
+        size_pct = max(1.0, min(100.0, size_pct))
+        opacity = max(0.0, min(1.0, opacity))
+        padding_pct = max(0.0, min(40.0, padding_pct))
+
+        logger.info(
+            f"Adding logo overlay (position={position}, size={size_pct}%, "
+            f"opacity={opacity}, padding={padding_pct}%)"
+        )
+
+        # FFmpeg expressions:
+        #   main_w / main_h: input video dimensions
+        #   overlay_w / overlay_h: scaled logo dimensions
+        # We scale the logo to size_pct % of main_w, preserving aspect.
+        scale_w_expr = f"main_w*{size_pct / 100.0:.4f}"
+        pad_expr = f"min(main_w,main_h)*{padding_pct / 100.0:.4f}"
+
+        position_map = {
+            "top-left": (pad_expr, pad_expr),
+            "top-right": (f"main_w-overlay_w-({pad_expr})", pad_expr),
+            "bottom-left": (pad_expr, f"main_h-overlay_h-({pad_expr})"),
+            "bottom-right": (
+                f"main_w-overlay_w-({pad_expr})",
+                f"main_h-overlay_h-({pad_expr})",
+            ),
+            "center": ("(main_w-overlay_w)/2", "(main_h-overlay_h)/2"),
+        }
+        if position not in position_map:
+            raise ValueError(
+                f"Invalid position '{position}'. Must be one of {list(position_map)}"
+            )
+        x_expr, y_expr = position_map[position]
+
+        try:
+            input_video = ffmpeg.input(video)
+            input_logo = ffmpeg.input(logo_path)
+
+            # Resize logo: width = scale_w_expr, height = -1 (preserve aspect)
+            scaled_logo = input_logo.filter("scale", scale_w_expr, "-1")
+
+            # Apply opacity by feeding the logo through a colorchannelmixer
+            # that scales the alpha channel. We cannot rely on the source
+            # PNG having alpha, so we ensure RGBA first via 'format=rgba'.
+            if opacity < 1.0:
+                scaled_logo = scaled_logo.filter("format", "rgba")
+                scaled_logo = scaled_logo.filter("colorchannelmixer", aa=opacity)
+
+            overlaid = ffmpeg.overlay(
+                input_video.video,
+                scaled_logo,
+                x=x_expr,
+                y=y_expr,
+            )
+
+            output_kwargs = {
+                "vcodec": "libx264",
+                "pix_fmt": "yuv420p",
+                "preset": "medium",
+                "crf": 20,
+                "acodec": "copy",
+            }
+
+            if self.has_audio_stream(video):
+                (
+                    ffmpeg
+                    .output(overlaid, input_video.audio, output, **output_kwargs)
+                    .overwrite_output()
+                    .run(capture_stdout=True, capture_stderr=True)
+                )
+            else:
+                # Drop acodec=copy when there's no audio stream
+                no_audio_kwargs = {k: v for k, v in output_kwargs.items() if k != "acodec"}
+                (
+                    ffmpeg
+                    .output(overlaid, output, **no_audio_kwargs)
+                    .overwrite_output()
+                    .run(capture_stdout=True, capture_stderr=True)
+                )
+
+            logger.success(f"Logo overlay added: {output}")
+            return output
+        except ffmpeg.Error as e:
+            error_msg = e.stderr.decode() if e.stderr else str(e)
+            logger.error(f"FFmpeg logo overlay error: {error_msg}")
+            raise RuntimeError(f"Failed to add logo overlay: {error_msg}")
+
+    def prepend_intro_outro(
+        self,
+        main_video: str,
+        output: str,
+        intro_video: Optional[str] = None,
+        outro_video: Optional[str] = None,
+    ) -> str:
+        """Prepend an intro and/or append an outro to a main video.
+
+        Uses the concat filter (re-encodes) so that the clips do not need
+        to share codec/resolution/fps with the main video.
+
+        Args:
+            main_video: The primary video.
+            output: Output path.
+            intro_video: Optional intro clip prepended.
+            outro_video: Optional outro clip appended.
+
+        Returns:
+            Output path. If both `intro_video` and `outro_video` are None,
+            the main video is copied as-is.
+        """
+        if not os.path.exists(main_video):
+            raise FileNotFoundError(f"Main video not found: {main_video}")
+
+        clips: List[str] = []
+        if intro_video:
+            if not os.path.exists(intro_video):
+                raise FileNotFoundError(f"Intro video not found: {intro_video}")
+            clips.append(intro_video)
+        clips.append(main_video)
+        if outro_video:
+            if not os.path.exists(outro_video):
+                raise FileNotFoundError(f"Outro video not found: {outro_video}")
+            clips.append(outro_video)
+
+        if len(clips) == 1:
+            shutil.copy(main_video, output)
+            return output
+
+        # Use the filter concat (re-encode) to handle differing formats.
+        return self._concat_filter(clips, output)
+
     def _get_unique_temp_path(self, prefix: str, original_filename: str) -> str:
         """
         Generate unique temporary file path to avoid concurrent conflicts

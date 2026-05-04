@@ -40,7 +40,7 @@ pytest
 
 ## Submit Issues
 
-Having problems or feature suggestions? Please submit at [GitHub Issues](https://github.com/AIDC-AI/AI Video Tool/issues).
+Having problems or feature suggestions? Please submit at [GitHub Issues](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues).
 
 ---
 

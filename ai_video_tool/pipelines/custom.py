@@ -102,7 +102,19 @@ class CustomPipeline(BasePipeline):
         
         bgm_path: Optional[str] = None,
         bgm_volume: float = 0.2,
-        
+        bgm_fade_in: float = 0.0,
+        bgm_fade_out: float = 0.0,
+
+        # === Optional branding (logo overlay + intro/outro) ===
+        logo_enabled: bool = False,
+        logo_path: Optional[str] = None,
+        logo_position: str = "bottom-right",
+        logo_size_pct: float = 12.0,
+        logo_opacity: float = 0.8,
+        logo_padding_pct: float = 3.0,
+        intro_video: Optional[str] = None,
+        outro_video: Optional[str] = None,
+
         progress_callback: Optional[Callable[[ProgressEvent], None]] = None,
     ) -> VideoGenerationResult:
         """
@@ -340,9 +352,29 @@ class CustomPipeline(BasePipeline):
                 output=output_path,
                 bgm_path=bgm_path,
                 bgm_volume=bgm_volume,
-                bgm_mode="loop"
+                bgm_mode="loop",
+                bgm_fade_in=bgm_fade_in,
+                bgm_fade_out=bgm_fade_out,
             )
-            
+
+            # Apply optional logo / intro / outro overlays before publishing.
+            from ai_video_tool.pipelines.linear import (
+                apply_branding_post_processing,
+            )
+            branding_params = {
+                "logo_enabled": logo_enabled,
+                "logo_path": logo_path,
+                "logo_position": logo_position,
+                "logo_size_pct": logo_size_pct,
+                "logo_opacity": logo_opacity,
+                "logo_padding_pct": logo_padding_pct,
+                "intro_video": intro_video,
+                "outro_video": outro_video,
+            }
+            final_video_path = apply_branding_post_processing(
+                final_video_path, branding_params
+            )
+
             storyboard.final_video_path = final_video_path
             storyboard.completed_at = datetime.now()
             

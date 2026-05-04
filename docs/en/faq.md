@@ -83,5 +83,5 @@ Try:
 
 ## Other Questions
 
-Have other questions? Check [Troubleshooting](troubleshooting.md) or submit an [Issue](https://github.com/AIDC-AI/AI Video Tool/issues).
+Have other questions? Check [Troubleshooting](troubleshooting.md) or submit an [Issue](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues).
 

@@ -4,9 +4,9 @@
 
 **AI 视频创作工具 - 3 分钟生成一个短视频**
 
-[![Stars](https://img.shields.io/github/stars/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/stargazers)
-[![Issues](https://img.shields.io/github/issues/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/issues)
-[![License](https://img.shields.io/github/license/AIDC-AI/AI Video Tool.svg?style=flat-square)](https://github.com/AIDC-AI/AI Video Tool/blob/main/LICENSE)
+[![Stars](https://img.shields.io/github/stars/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/stargazers)
+[![Issues](https://img.shields.io/github/issues/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
+[![License](https://img.shields.io/github/license/whitelotusvnmedia-stack/ai-video-tool.svg?style=flat-square)](https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE)
 
 </div>
 
@@ -52,7 +52,7 @@
 想马上体验？只需三步：
 
 1. **[安装 AI Video Tool](getting-started/installation.md)** - 下载并安装项目
-   - 🪟 **Windows 用户推荐**: 使用 [一键整合包](https://github.com/AIDC-AI/AI Video Tool/releases/latest)，无需安装 Python 环境
+   - 🪟 **Windows 用户推荐**: 使用 [一键整合包](https://github.com/whitelotusvnmedia-stack/ai-video-tool/releases/latest)，无需安装 Python 环境
    - 💻 **macOS/Linux 用户**: 从源码安装，详见 [安装指南](getting-started/installation.md)
 2. **[配置服务](getting-started/configuration.md)** - 配置 LLM 和图像生成服务
 3. **[生成第一个视频](getting-started/quick-start.md)** - 开始创作你的第一个视频
@@ -87,13 +87,13 @@ AI Video Tool 的设计受到以下优秀开源项目的启发：
 
 ## 📢 反馈与支持
 
-- 🐛 **遇到问题**: 提交 [Issue](https://github.com/AIDC-AI/AI Video Tool/issues)
-- 💡 **功能建议**: 提交 [Feature Request](https://github.com/AIDC-AI/AI Video Tool/issues)
+- 🐛 **遇到问题**: 提交 [Issue](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
+- 💡 **功能建议**: 提交 [Feature Request](https://github.com/whitelotusvnmedia-stack/ai-video-tool/issues)
 - ⭐ **给个 Star**: 如果这个项目对你有帮助，欢迎给个 Star 支持一下！
 
 ---
 
 ## 📝 许可证
 
-本项目采用 Apache 2.0 许可证，详情请查看 [LICENSE](https://github.com/AIDC-AI/AI Video Tool/blob/main/LICENSE) 文件。
+本项目采用 Apache 2.0 许可证，详情请查看 [LICENSE](https://github.com/whitelotusvnmedia-stack/ai-video-tool/blob/main/LICENSE) 文件。
 
