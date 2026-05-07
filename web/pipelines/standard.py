@@ -27,6 +27,8 @@ from web.components.content_input import (
     render_content_input,
     render_bgm_section,
     render_branding_section,
+    render_subtitle_section,
+    render_multi_aspect_section,
     render_version_info,
 )
 from web.components.style_config import render_style_config
@@ -66,6 +68,12 @@ class StandardPipelineUI(PipelineUI):
             # Branding (logo overlay + intro/outro clips)
             branding_params = render_branding_section()
 
+            # Subtitle styling (Phase B)
+            subtitle_params = render_subtitle_section()
+
+            # Auto multi-aspect export (Phase B)
+            multi_aspect_params = render_multi_aspect_section()
+
             # Version info & GitHub link
             render_version_info()
         
@@ -86,6 +94,8 @@ class StandardPipelineUI(PipelineUI):
                 **content_params,
                 **bgm_params,
                 **branding_params,
+                **subtitle_params,
+                **multi_aspect_params,
                 **style_params,
             }
             

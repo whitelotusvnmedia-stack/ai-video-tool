@@ -154,14 +154,31 @@ class LinearVideoPipeline(BasePipeline):
         """Step 7: Concatenate videos and add BGM."""
         pass
 
+    async def finalize(self, ctx: PipelineContext) -> VideoGenerationResult:
+        """Step 8: Create result object and persist metadata."""
+        raise NotImplementedError("finalize must be implemented by subclass")
+
+    async def handle_exception(self, ctx: PipelineContext, error: Exception):
+        """Default exception handler: log only. Subclasses may override."""
+        logger.error(f"Pipeline execution failed: {error}")
+
     # ---------------------------------------------------------------- helpers
     def apply_branding_post_processing(
         self,
         video_path: str,
         ctx: PipelineContext,
     ) -> str:
-        """Convenience wrapper for the standalone branding helper."""
-        return apply_branding_post_processing(video_path, ctx.params)
+        """Convenience wrapper for the standalone branding helper.
+
+        Forwards the storyboard so subtitle burning can build the SRT
+        timeline directly from frame durations + narrations.
+        """
+        return apply_branding_post_processing(
+            video_path,
+            ctx.params,
+            storyboard=ctx.storyboard,
+            task_dir=ctx.task_dir,
+        )
 
 
 # ============================================================================
@@ -171,8 +188,12 @@ class LinearVideoPipeline(BasePipeline):
 def apply_branding_post_processing(
     video_path: str,
     params: Dict[str, Any],
+    *,
+    storyboard: Any = None,
+    task_dir: Optional[str] = None,
 ) -> str:
-    """Apply optional branding effects (intro/outro, logo overlay).
+    """Apply optional branding effects (intro/outro, logo overlay, subtitles,
+    multi-aspect export).
 
     Reads optional parameters from ``params``:
 
@@ -185,6 +206,12 @@ def apply_branding_post_processing(
     - ``logo_size_pct`` (float): logo width as % of video width. Default 12.
     - ``logo_opacity`` (float): 0.0 - 1.0. Default 0.8.
     - ``logo_padding_pct`` (float): edge padding %. Default 3.0.
+    - ``subtitles_enabled`` (bool): burn captions onto the video.
+    - ``subtitle_font_name`` / ``subtitle_font_size`` / ``subtitle_primary_color``
+      / ``subtitle_outline_color`` / ``subtitle_outline`` / ``subtitle_shadow``
+      / ``subtitle_bold`` / ``subtitle_alignment`` / ``subtitle_margin_v``: style.
+    - ``multi_aspect_enabled`` (bool): also export 16:9 + 1:1 alongside main.
+    - ``multi_aspect_targets`` (list[str]): subset of ``["9:16","16:9","1:1"]``.
 
     Returns the path to the post-processed video (may be the same path if
     no branding is applied).
@@ -195,8 +222,16 @@ def apply_branding_post_processing(
     outro = params.get("outro_video")
     logo_enabled = bool(params.get("logo_enabled", False))
     logo_path = params.get("logo_path")
+    subtitles_enabled = bool(params.get("subtitles_enabled", False))
+    multi_aspect_enabled = bool(params.get("multi_aspect_enabled", False))
 
-    if not (intro or outro or (logo_enabled and logo_path)):
+    if not (
+        intro
+        or outro
+        or (logo_enabled and logo_path)
+        or subtitles_enabled
+        or multi_aspect_enabled
+    ):
         return video_path
 
     video_service = VideoService()
@@ -247,27 +282,95 @@ def apply_branding_post_processing(
             "logo_enabled=True but logo_path missing or not found; skipping overlay"
         )
 
+    # Step 3: subtitle burn-in -------------------------------------------
+    if subtitles_enabled:
+        if storyboard is None or not getattr(storyboard, "frames", None):
+            logger.warning(
+                "subtitles_enabled=True but storyboard is empty; skipping subtitles"
+            )
+        else:
+            try:
+                from ai_video_tool.services.subtitle_service import (
+                    SubtitleStyle,
+                    burn_subtitles_for_storyboard,
+                )
+
+                style = SubtitleStyle(
+                    enabled=True,
+                    font_name=str(params.get("subtitle_font_name", "Arial")),
+                    font_size=int(params.get("subtitle_font_size", 48)),
+                    primary_color=str(params.get("subtitle_primary_color", "#FFFFFF")),
+                    outline_color=str(params.get("subtitle_outline_color", "#000000")),
+                    back_color=str(params.get("subtitle_back_color", "#000000")),
+                    outline=float(params.get("subtitle_outline", 2.0)),
+                    shadow=float(params.get("subtitle_shadow", 1.0)),
+                    bold=bool(params.get("subtitle_bold", True)),
+                    alignment=int(params.get("subtitle_alignment", 2)),
+                    margin_v=int(params.get("subtitle_margin_v", 70)),
+                )
+                tmp_path = str(Path(current).with_name(
+                    Path(current).stem + "_with_subs.mp4"
+                ))
+                srt_dir = task_dir if task_dir else str(Path(current).parent)
+                logger.info(f"Burning subtitles -> {tmp_path}")
+                burn_subtitles_for_storyboard(
+                    video_path=current,
+                    storyboard=storyboard,
+                    output_path=tmp_path,
+                    style=style,
+                    srt_dir=srt_dir,
+                )
+                current = tmp_path
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    f"Subtitle burn failed ({exc}); continuing without burned subs"
+                )
+
     # If branding produced a new file, replace the canonical output path so
     # downstream consumers (HistoryManager, etc.) see the branded video at
     # the original location.
+    final_path = current
     if current != video_path:
         try:
             import shutil
             shutil.move(current, video_path)
             logger.info(f"Branded video promoted to canonical path: {video_path}")
-            return video_path
+            final_path = video_path
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 f"Could not move branded video to canonical path "
                 f"({exc}); using {current}"
             )
-            return current
-    return current
-        
-    async def finalize(self, ctx: PipelineContext) -> VideoGenerationResult:
-        """Step 8: Create result object and persist metadata."""
-        raise NotImplementedError("finalize must be implemented by subclass")
+            final_path = current
 
-    async def handle_exception(self, ctx: PipelineContext, error: Exception):
-        """Handle exceptions during pipeline execution."""
-        logger.error(f"Pipeline execution failed: {error}")
+    # Step 4: multi-aspect export ----------------------------------------
+    if multi_aspect_enabled:
+        try:
+            targets = params.get(
+                "multi_aspect_targets", ["9:16", "16:9", "1:1"]
+            )
+            background = str(params.get("multi_aspect_background", "blur"))
+            base = Path(final_path)
+            stem = base.stem
+            for aspect in targets:
+                slug = aspect.replace(":", "x")
+                variant_out = str(base.with_name(f"{stem}_{slug}.mp4"))
+                if str(Path(variant_out)) == str(base):
+                    # Don't overwrite canonical path when aspect matches.
+                    continue
+                logger.info(f"Exporting aspect variant {aspect} -> {variant_out}")
+                try:
+                    video_service.export_aspect_variant(
+                        video=final_path,
+                        output=variant_out,
+                        target_aspect=aspect,
+                        background=background,
+                    )
+                except Exception as variant_exc:  # noqa: BLE001
+                    logger.warning(
+                        f"Aspect variant {aspect} failed ({variant_exc}); skipping"
+                    )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"Multi-aspect export failed ({exc}); skipping")
+
+    return final_path
