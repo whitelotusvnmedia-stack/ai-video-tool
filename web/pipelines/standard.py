@@ -16,23 +16,26 @@ Standard Pipeline UI
 Implements the classic 3-column layout for the Standard Pipeline.
 """
 
-import streamlit as st
 from typing import Any
-from web.i18n import tr
 
-from web.pipelines.base import PipelineUI, register_pipeline_ui
+import streamlit as st
 
 # Import components
 from web.components.content_input import (
-    render_content_input,
     render_bgm_section,
     render_branding_section,
-    render_subtitle_section,
+    render_content_input,
+    render_elevenlabs_section,
+    render_karaoke_section,
     render_multi_aspect_section,
+    render_subtitle_section,
     render_version_info,
 )
-from web.components.style_config import render_style_config
 from web.components.output_preview import render_output_preview
+from web.components.queue_panel import render_queue_panel
+from web.components.style_config import render_style_config
+from web.i18n import tr
+from web.pipelines.base import PipelineUI, register_pipeline_ui
 
 
 class StandardPipelineUI(PipelineUI):
@@ -74,6 +77,20 @@ class StandardPipelineUI(PipelineUI):
             # Auto multi-aspect export (Phase B)
             multi_aspect_params = render_multi_aspect_section()
 
+            # Whisper word-level karaoke (Phase C)
+            karaoke_params = render_karaoke_section()
+
+            # ElevenLabs voice clone (Phase C)
+            elevenlabs_params = render_elevenlabs_section()
+
+            # Project queue (Phase C) — sequential overnight runs
+            render_queue_panel(
+                enqueue_callback=lambda: _build_queue_payload(
+                    st.session_state.get("_last_video_params") or {}
+                ),
+                runner_callback=_make_queue_runner(ai_video_tool),
+            )
+
             # Version info & GitHub link
             render_version_info()
         
@@ -96,11 +113,55 @@ class StandardPipelineUI(PipelineUI):
                 **branding_params,
                 **subtitle_params,
                 **multi_aspect_params,
+                **karaoke_params,
+                **elevenlabs_params,
                 **style_params,
             }
             
+            # Stash params so the queue panel can capture the current form
+            # state when the user clicks "Add to queue".
+            st.session_state["_last_video_params"] = video_params
+
             # Render output preview (generate button, progress, video preview)
             render_output_preview(ai_video_tool, video_params)
+
+
+def _build_queue_payload(video_params: dict) -> dict:
+    """Convert the live form state into a queue job payload."""
+    if not video_params:
+        return {}
+    title = (video_params.get("title") or "").strip()
+    name = title or f"queued_{video_params.get('mode', 'video')}"
+    return {
+        "name": name,
+        "pipeline": video_params.get("pipeline", "standard"),
+        "params": dict(video_params),
+    }
+
+
+def _make_queue_runner(ai_video_tool):
+    """Create a queue runner callable bound to the active ai_video_tool core.
+
+    The runner converts a ``QueueJob`` into a synchronous render call,
+    matching the same ``ai_video_tool.generate_video(**params)`` path that
+    the regular Generate button uses.
+    """
+    import asyncio
+
+    def _runner(job):
+        params = dict(job.params or {})
+        params.pop("pipeline", None)  # Not a generate_video kwarg
+        loop = asyncio.new_event_loop()
+        try:
+            asyncio.set_event_loop(loop)
+            result = loop.run_until_complete(ai_video_tool.generate_video(**params))
+        finally:
+            loop.close()
+        return {
+            "output_path": getattr(result, "video_path", None),
+        }
+
+    return _runner
 
 
 # Register self

@@ -14,17 +14,15 @@
 TTS (Text-to-Speech) Service - Supports both local and ComfyUI inference
 """
 
-import os
 import uuid
 from pathlib import Path
 from typing import Optional
 
-from comfykit import ComfyKit
 from loguru import logger
 
 from ai_video_tool.services.comfy_base_service import ComfyBaseService
-from ai_video_tool.utils.tts_util import edge_tts
 from ai_video_tool.tts_voices import speed_to_rate
+from ai_video_tool.utils.tts_util import edge_tts
 
 
 class TTSService(ComfyBaseService):
@@ -115,6 +113,13 @@ class TTSService(ComfyBaseService):
         mode = inference_mode or self.config.get("inference_mode", "local")
         
         # Route to appropriate implementation
+        if mode == "elevenlabs":
+            return await self._call_elevenlabs_tts(
+                text=text,
+                voice=voice,
+                output_path=output_path,
+                **params,
+            )
         if mode == "local":
             return await self._call_local_tts(
                 text=text,
@@ -193,7 +198,67 @@ class TTSService(ComfyBaseService):
         except Exception as e:
             logger.error(f"Local TTS generation error: {e}")
             raise
-    
+
+    async def _call_elevenlabs_tts(
+        self,
+        text: str,
+        voice: Optional[str] = None,
+        output_path: Optional[str] = None,
+        **params,
+    ) -> str:
+        """Generate speech using ElevenLabs (cloned/standard voices).
+
+        Reads ``elevenlabs.api_key`` / ``elevenlabs.voice_id`` /
+        ``elevenlabs.model_id`` from the TTS config; falls back to env var
+        ``ELEVENLABS_API_KEY`` if no key is set in config.
+        """
+        import asyncio
+
+        from ai_video_tool.services.elevenlabs_service import (
+            ElevenLabsUnavailable,
+            synthesize,
+        )
+
+        eleven_cfg = (self.config.get("elevenlabs") or {})
+        api_key = params.get("api_key") or eleven_cfg.get("api_key") or None
+        voice_id = (
+            voice
+            or params.get("voice_id")
+            or eleven_cfg.get("voice_id")
+            or "21m00Tcm4TlvDq8ikWAM"  # ElevenLabs sample voice ("Rachel")
+        )
+        model_id = params.get("model_id") or eleven_cfg.get(
+            "model_id", "eleven_multilingual_v2"
+        )
+
+        if not output_path:
+            unique_id = uuid.uuid4().hex
+            output_path = f"output/{unique_id}.mp3"
+            Path("output").mkdir(parents=True, exist_ok=True)
+
+        logger.info(
+            f"🎤 Using ElevenLabs TTS: voice_id={voice_id}, model={model_id}"
+        )
+
+        loop = asyncio.get_event_loop()
+        try:
+            return await loop.run_in_executor(
+                None,
+                lambda: synthesize(
+                    text=text,
+                    voice_id=voice_id,
+                    output_path=output_path,
+                    api_key=api_key,
+                    model_id=model_id,
+                ),
+            )
+        except ElevenLabsUnavailable as e:
+            logger.error(f"ElevenLabs not configured: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"ElevenLabs TTS generation error: {e}")
+            raise
+
     async def _call_comfyui_workflow(
         self,
         workflow_info: dict,
@@ -284,7 +349,7 @@ class TTSService(ComfyBaseService):
             
             if not audio_path:
                 logger.error("No audio file generated")
-                logger.error(f"❌ Result analysis:")
+                logger.error("❌ Result analysis:")
                 logger.error(f"   - result.audios: {getattr(result, 'audios', 'NOT_FOUND')}")
                 logger.error(f"   - result.files: {getattr(result, 'files', 'NOT_FOUND')}")
                 logger.error(f"   - result.outputs: {getattr(result, 'outputs', 'NOT_FOUND')}")
@@ -293,8 +358,9 @@ class TTSService(ComfyBaseService):
             
             # If output_path provided and audio_path is URL, download to local
             if output_path and audio_path.startswith(('http://', 'https://')):
-                import httpx
                 import os
+
+                import httpx
                 
                 # Ensure parent directory exists
                 os.makedirs(os.path.dirname(output_path), exist_ok=True)

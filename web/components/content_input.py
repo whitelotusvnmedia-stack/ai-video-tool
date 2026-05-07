@@ -606,6 +606,146 @@ def render_multi_aspect_section(key_prefix: str = ""):
     return params
 
 
+def render_karaoke_section(key_prefix: str = ""):
+    """Render Whisper word-level karaoke controls (Phase C).
+
+    When enabled, the pipeline transcribes each scene's audio with Whisper
+    (``faster-whisper`` if available, falling back to ``openai-whisper``)
+    and burns an ASS overlay where the currently-spoken word is highlighted.
+
+    The toggle is independent of plain subtitles — if karaoke is on the
+    plain SRT path is bypassed.
+    """
+    params: dict = {
+        "karaoke_enabled": False,
+        "karaoke_model_size": "base",
+        "karaoke_language": "",
+        "karaoke_highlight_color": "#FFE74C",
+    }
+
+    with st.container(border=True):
+        st.markdown(f"**{tr('section.karaoke')}**")
+        with st.expander(tr("karaoke.help_title"), expanded=False):
+            st.markdown(tr("karaoke.help_body"))
+
+        enabled = st.checkbox(
+            tr("karaoke.enabled"),
+            value=False,
+            help=tr("karaoke.enabled_help"),
+            key=f"{key_prefix}karaoke_enabled",
+        )
+        params["karaoke_enabled"] = enabled
+
+        if not enabled:
+            return params
+
+        col1, col2 = st.columns(2)
+        with col1:
+            params["karaoke_model_size"] = st.selectbox(
+                tr("karaoke.model_size"),
+                options=["tiny", "base", "small", "medium", "large"],
+                index=1,
+                key=f"{key_prefix}karaoke_model_size",
+                help=tr("karaoke.model_size_help"),
+            )
+        with col2:
+            language_choice = st.selectbox(
+                tr("karaoke.language"),
+                options=[
+                    "auto",
+                    "vi",
+                    "en",
+                    "zh",
+                    "ja",
+                    "ko",
+                    "th",
+                    "id",
+                    "hi",
+                    "ar",
+                ],
+                index=0,
+                key=f"{key_prefix}karaoke_language",
+                help=tr("karaoke.language_help"),
+            )
+            params["karaoke_language"] = (
+                "" if language_choice == "auto" else language_choice
+            )
+
+        params["karaoke_highlight_color"] = st.color_picker(
+            tr("karaoke.highlight_color"),
+            value="#FFE74C",
+            key=f"{key_prefix}karaoke_highlight_color",
+            help=tr("karaoke.highlight_color_help"),
+        )
+
+    return params
+
+
+def render_elevenlabs_section(key_prefix: str = ""):
+    """Render ElevenLabs voice clone controls (Phase C).
+
+    When enabled, the TTS service picks ``inference_mode='elevenlabs'`` and
+    streams synthesis from ElevenLabs (cloned/standard voices). API key is
+    read from the configured value or from the ``ELEVENLABS_API_KEY`` env
+    var as fallback.
+    """
+    import os as _os
+
+    params: dict = {
+        "elevenlabs_enabled": False,
+        "elevenlabs_api_key": "",
+        "elevenlabs_voice_id": "",
+        "elevenlabs_model_id": "eleven_multilingual_v2",
+    }
+
+    with st.container(border=True):
+        st.markdown(f"**{tr('section.elevenlabs')}**")
+        with st.expander(tr("elevenlabs.help_title"), expanded=False):
+            st.markdown(tr("elevenlabs.help_body"))
+
+        enabled = st.checkbox(
+            tr("elevenlabs.enabled"),
+            value=False,
+            help=tr("elevenlabs.enabled_help"),
+            key=f"{key_prefix}elevenlabs_enabled",
+        )
+        params["elevenlabs_enabled"] = enabled
+
+        if not enabled:
+            return params
+
+        env_key = _os.environ.get("ELEVENLABS_API_KEY", "")
+        params["elevenlabs_api_key"] = st.text_input(
+            tr("elevenlabs.api_key"),
+            value="",
+            type="password",
+            placeholder=("•" * 8 if env_key else "sk-..."),
+            help=tr("elevenlabs.api_key_help"),
+            key=f"{key_prefix}elevenlabs_api_key",
+        )
+
+        params["elevenlabs_voice_id"] = st.text_input(
+            tr("elevenlabs.voice_id"),
+            value="21m00Tcm4TlvDq8ikWAM",
+            help=tr("elevenlabs.voice_id_help"),
+            key=f"{key_prefix}elevenlabs_voice_id",
+        )
+
+        params["elevenlabs_model_id"] = st.selectbox(
+            tr("elevenlabs.model_id"),
+            options=[
+                "eleven_multilingual_v2",
+                "eleven_monolingual_v1",
+                "eleven_turbo_v2_5",
+            ],
+            index=0,
+            help=tr("elevenlabs.model_id_help"),
+            key=f"{key_prefix}elevenlabs_model_id",
+        )
+
+    return params
+
+
 def render_version_info():
     """Render version info and GitHub link"""
     with st.container(border=True):
