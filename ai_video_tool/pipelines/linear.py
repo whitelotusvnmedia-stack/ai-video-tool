@@ -21,16 +21,13 @@ process orchestration.
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Callable
+from typing import Any, Callable, Dict, List, Optional
+
 from loguru import logger
 
-from ai_video_tool.pipelines.base import BasePipeline
-from ai_video_tool.models.storyboard import (
-    Storyboard,
-    VideoGenerationResult,
-    StoryboardConfig
-)
 from ai_video_tool.models.progress import ProgressEvent
+from ai_video_tool.models.storyboard import Storyboard, StoryboardConfig, VideoGenerationResult
+from ai_video_tool.pipelines.base import BasePipeline
 
 
 @dataclass
@@ -210,6 +207,11 @@ def apply_branding_post_processing(
     - ``subtitle_font_name`` / ``subtitle_font_size`` / ``subtitle_primary_color``
       / ``subtitle_outline_color`` / ``subtitle_outline`` / ``subtitle_shadow``
       / ``subtitle_bold`` / ``subtitle_alignment`` / ``subtitle_margin_v``: style.
+    - ``karaoke_enabled`` (bool): use Whisper word-timestamps + ASS karaoke
+      highlight instead of plain SRT (requires faster-whisper or whisper).
+    - ``karaoke_model_size`` (str): ``tiny`` / ``base`` / ``small`` / ``medium``.
+    - ``karaoke_language`` (str): ISO code (``vi``, ``en``, …) or empty=auto.
+    - ``karaoke_highlight_color`` (str): currently-spoken word colour.
     - ``multi_aspect_enabled`` (bool): also export 16:9 + 1:1 alongside main.
     - ``multi_aspect_targets`` (list[str]): subset of ``["9:16","16:9","1:1"]``.
 
@@ -289,38 +291,14 @@ def apply_branding_post_processing(
                 "subtitles_enabled=True but storyboard is empty; skipping subtitles"
             )
         else:
+            karaoke_enabled = bool(params.get("karaoke_enabled", False))
             try:
-                from ai_video_tool.services.subtitle_service import (
-                    SubtitleStyle,
-                    burn_subtitles_for_storyboard,
-                )
-
-                style = SubtitleStyle(
-                    enabled=True,
-                    font_name=str(params.get("subtitle_font_name", "Arial")),
-                    font_size=int(params.get("subtitle_font_size", 48)),
-                    primary_color=str(params.get("subtitle_primary_color", "#FFFFFF")),
-                    outline_color=str(params.get("subtitle_outline_color", "#000000")),
-                    back_color=str(params.get("subtitle_back_color", "#000000")),
-                    outline=float(params.get("subtitle_outline", 2.0)),
-                    shadow=float(params.get("subtitle_shadow", 1.0)),
-                    bold=bool(params.get("subtitle_bold", True)),
-                    alignment=int(params.get("subtitle_alignment", 2)),
-                    margin_v=int(params.get("subtitle_margin_v", 70)),
-                )
-                tmp_path = str(Path(current).with_name(
-                    Path(current).stem + "_with_subs.mp4"
-                ))
-                srt_dir = task_dir if task_dir else str(Path(current).parent)
-                logger.info(f"Burning subtitles -> {tmp_path}")
-                burn_subtitles_for_storyboard(
-                    video_path=current,
-                    storyboard=storyboard,
-                    output_path=tmp_path,
-                    style=style,
-                    srt_dir=srt_dir,
-                )
-                current = tmp_path
+                if karaoke_enabled:
+                    current = _burn_karaoke(current, storyboard, params, task_dir)
+                else:
+                    current = _burn_plain_subtitles(
+                        current, storyboard, params, task_dir
+                    )
             except Exception as exc:  # noqa: BLE001
                 logger.warning(
                     f"Subtitle burn failed ({exc}); continuing without burned subs"
@@ -374,3 +352,139 @@ def apply_branding_post_processing(
             logger.warning(f"Multi-aspect export failed ({exc}); skipping")
 
     return final_path
+
+
+def _burn_plain_subtitles(
+    current: str,
+    storyboard: Any,
+    params: Dict[str, Any],
+    task_dir: Optional[str],
+) -> str:
+    """Burn an SRT timeline (one cue per scene) onto ``current``."""
+    from ai_video_tool.services.subtitle_service import (
+        SubtitleStyle,
+        burn_subtitles_for_storyboard,
+    )
+
+    style = SubtitleStyle(
+        enabled=True,
+        font_name=str(params.get("subtitle_font_name", "Arial")),
+        font_size=int(params.get("subtitle_font_size", 48)),
+        primary_color=str(params.get("subtitle_primary_color", "#FFFFFF")),
+        outline_color=str(params.get("subtitle_outline_color", "#000000")),
+        back_color=str(params.get("subtitle_back_color", "#000000")),
+        outline=float(params.get("subtitle_outline", 2.0)),
+        shadow=float(params.get("subtitle_shadow", 1.0)),
+        bold=bool(params.get("subtitle_bold", True)),
+        alignment=int(params.get("subtitle_alignment", 2)),
+        margin_v=int(params.get("subtitle_margin_v", 70)),
+    )
+    tmp_path = str(Path(current).with_name(
+        Path(current).stem + "_with_subs.mp4"
+    ))
+    srt_dir = task_dir if task_dir else str(Path(current).parent)
+    logger.info(f"Burning subtitles -> {tmp_path}")
+    burn_subtitles_for_storyboard(
+        video_path=current,
+        storyboard=storyboard,
+        output_path=tmp_path,
+        style=style,
+        srt_dir=srt_dir,
+    )
+    return tmp_path
+
+
+def _burn_karaoke(
+    current: str,
+    storyboard: Any,
+    params: Dict[str, Any],
+    task_dir: Optional[str],
+) -> str:
+    """Run Whisper word-timestamps then burn an ASS karaoke overlay."""
+    import shutil
+    import subprocess
+
+    from ai_video_tool.services.whisper_service import (
+        KaraokeStyle,
+        WhisperUnavailable,
+        transcribe_storyboard_to_ass,
+    )
+
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("FFmpeg is required to burn karaoke")
+
+    # Build (audio, offset) list from storyboard frames.
+    audio_offsets = []
+    cumulative = 0.0
+    for frame in getattr(storyboard, "frames", []) or []:
+        audio = getattr(frame, "audio_path", None)
+        duration = float(getattr(frame, "duration", 0.0) or 0.0)
+        if audio:
+            audio_offsets.append((audio, cumulative))
+        cumulative += duration
+
+    if not audio_offsets:
+        raise RuntimeError("No frame audio paths available for Whisper karaoke")
+
+    karaoke_dir = (
+        Path(task_dir) if task_dir else Path(current).parent
+    ) / "karaoke"
+    karaoke_dir.mkdir(parents=True, exist_ok=True)
+    ass_path = karaoke_dir / "karaoke.ass"
+
+    style = KaraokeStyle(
+        font_name=str(params.get("subtitle_font_name", "Arial")),
+        font_size=int(params.get("subtitle_font_size", 56)),
+        primary_color=str(params.get("subtitle_primary_color", "#FFFFFF")),
+        highlight_color=str(params.get("karaoke_highlight_color", "#FFE74C")),
+        outline_color=str(params.get("subtitle_outline_color", "#000000")),
+        outline=float(params.get("subtitle_outline", 2.5)),
+        shadow=float(params.get("subtitle_shadow", 1.0)),
+        bold=bool(params.get("subtitle_bold", True)),
+        alignment=int(params.get("subtitle_alignment", 2)),
+        margin_v=int(params.get("subtitle_margin_v", 90)),
+    )
+    language = str(params.get("karaoke_language", "")).strip() or None
+    model_size = str(params.get("karaoke_model_size", "base"))
+
+    try:
+        transcribe_storyboard_to_ass(
+            audio_offsets=audio_offsets,
+            output_ass_path=str(ass_path),
+            language=language,
+            model_size=model_size,
+            style=style,
+        )
+    except WhisperUnavailable as exc:
+        raise RuntimeError(
+            "Whisper is not installed; install faster-whisper to enable "
+            "karaoke. Falling back to plain subtitles."
+        ) from exc
+
+    # Burn the ASS via FFmpeg `ass=` filter (escape paths the same way as
+    # subtitle_service does for libavfilter).
+    from ai_video_tool.services.subtitle_service import _ffmpeg_escape_path
+
+    output_path = str(Path(current).with_name(
+        Path(current).stem + "_karaoke.mp4"
+    ))
+    vf = f"ass='{_ffmpeg_escape_path(str(ass_path))}'"
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", current,
+        "-vf", vf,
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        "-preset", "medium",
+        "-crf", "20",
+        "-c:a", "copy",
+        output_path,
+    ]
+    logger.info(f"🎤 Burning karaoke ASS -> {output_path}")
+    try:
+        subprocess.run(cmd, check=True, capture_output=True)
+    except subprocess.CalledProcessError as exc:
+        stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else ""
+        logger.error(f"FFmpeg karaoke burn failed: {stderr[-2000:]}")
+        raise RuntimeError(f"Karaoke burn failed: {stderr[-500:]}") from exc
+    return output_path
