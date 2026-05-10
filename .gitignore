@@ -54,7 +54,8 @@ test_outputs/
 *.mp3
 *.wav
 *.bak
-test_*.py
+# Top-level scratch test scripts (tests/ directory is intentional and tracked)
+/test_*.py
 
 !bgm/default.mp3
 

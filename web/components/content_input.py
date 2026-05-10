@@ -428,6 +428,184 @@ def render_branding_section(key_prefix: str = ""):
     return branding
 
 
+def render_subtitle_section(key_prefix: str = ""):
+    """Render subtitle styling controls (Phase B).
+
+    Returns a dict ready to merge into pipeline ``**kwargs``.
+
+    Default = OFF; when disabled the FFmpeg post-process simply skips
+    the subtitle burn step and the video looks identical to before.
+    """
+    params: dict = {
+        "subtitles_enabled": False,
+        "subtitle_font_name": "Arial",
+        "subtitle_font_size": 48,
+        "subtitle_primary_color": "#FFFFFF",
+        "subtitle_outline_color": "#000000",
+        "subtitle_back_color": "#000000",
+        "subtitle_outline": 2.0,
+        "subtitle_shadow": 1.0,
+        "subtitle_bold": True,
+        "subtitle_alignment": 2,
+        "subtitle_margin_v": 70,
+    }
+
+    with st.container(border=True):
+        st.markdown(f"**{tr('section.subtitles')}**")
+        with st.expander(tr("subtitles.help_title"), expanded=False):
+            st.markdown(tr("subtitles.help_body"))
+
+        enabled = st.checkbox(
+            tr("subtitles.enabled"),
+            value=False,
+            help=tr("subtitles.enabled_help"),
+            key=f"{key_prefix}subtitles_enabled",
+        )
+        params["subtitles_enabled"] = enabled
+
+        if not enabled:
+            return params
+
+        font_options = [
+            "Arial", "Roboto", "Inter", "Montserrat",
+            "Noto Sans", "Noto Sans CJK", "DejaVu Sans",
+        ]
+        params["subtitle_font_name"] = st.selectbox(
+            tr("subtitles.font"),
+            options=font_options,
+            index=0,
+            key=f"{key_prefix}subtitle_font_name",
+            help=tr("subtitles.font_help"),
+        )
+
+        size_col, primary_col, outline_col = st.columns(3)
+        with size_col:
+            params["subtitle_font_size"] = st.slider(
+                tr("subtitles.font_size"),
+                min_value=24, max_value=96,
+                value=48, step=2,
+                key=f"{key_prefix}subtitle_font_size",
+                help=tr("subtitles.font_size_help"),
+            )
+        with primary_col:
+            params["subtitle_primary_color"] = st.color_picker(
+                tr("subtitles.primary_color"),
+                value="#FFFFFF",
+                key=f"{key_prefix}subtitle_primary_color",
+                help=tr("subtitles.primary_color_help"),
+            )
+        with outline_col:
+            params["subtitle_outline_color"] = st.color_picker(
+                tr("subtitles.outline_color"),
+                value="#000000",
+                key=f"{key_prefix}subtitle_outline_color",
+                help=tr("subtitles.outline_color_help"),
+            )
+
+        stroke_col, shadow_col, bold_col = st.columns(3)
+        with stroke_col:
+            params["subtitle_outline"] = st.slider(
+                tr("subtitles.outline"),
+                min_value=0.0, max_value=6.0,
+                value=2.0, step=0.5, format="%.1fpx",
+                key=f"{key_prefix}subtitle_outline",
+                help=tr("subtitles.outline_help"),
+            )
+        with shadow_col:
+            params["subtitle_shadow"] = st.slider(
+                tr("subtitles.shadow"),
+                min_value=0.0, max_value=6.0,
+                value=1.0, step=0.5, format="%.1fpx",
+                key=f"{key_prefix}subtitle_shadow",
+                help=tr("subtitles.shadow_help"),
+            )
+        with bold_col:
+            params["subtitle_bold"] = st.checkbox(
+                tr("subtitles.bold"),
+                value=True,
+                key=f"{key_prefix}subtitle_bold",
+                help=tr("subtitles.bold_help"),
+            )
+
+        position_options = ["bottom", "middle", "top"]
+        position_label = st.radio(
+            tr("subtitles.position"),
+            options=position_options,
+            index=0,
+            horizontal=True,
+            format_func=lambda v: tr(f"subtitles.position.{v}"),
+            key=f"{key_prefix}subtitle_position",
+            help=tr("subtitles.position_help"),
+        )
+        # Map UI position to ASS numpad alignment (centered horizontally).
+        # 2 = bottom-center, 5 = middle-center, 8 = top-center.
+        alignment_map = {"bottom": 2, "middle": 5, "top": 8}
+        params["subtitle_alignment"] = alignment_map[position_label]
+
+        params["subtitle_margin_v"] = st.slider(
+            tr("subtitles.margin_v"),
+            min_value=20, max_value=200,
+            value=70, step=10, format="%dpx",
+            key=f"{key_prefix}subtitle_margin_v",
+            help=tr("subtitles.margin_v_help"),
+        )
+
+    return params
+
+
+def render_multi_aspect_section(key_prefix: str = ""):
+    """Render auto multi-aspect export controls (Phase B).
+
+    Default = OFF. When ON, the pipeline emits the canonical render plus
+    additional ``*_9x16.mp4`` / ``*_16x9.mp4`` / ``*_1x1.mp4`` siblings
+    suitable for Shorts / YouTube / Instagram in a single render pass.
+    """
+    params: dict = {
+        "multi_aspect_enabled": False,
+        "multi_aspect_targets": [],
+        "multi_aspect_background": "blur",
+    }
+
+    with st.container(border=True):
+        st.markdown(f"**{tr('section.multi_aspect')}**")
+        with st.expander(tr("multi_aspect.help_title"), expanded=False):
+            st.markdown(tr("multi_aspect.help_body"))
+
+        enabled = st.checkbox(
+            tr("multi_aspect.enabled"),
+            value=False,
+            help=tr("multi_aspect.enabled_help"),
+            key=f"{key_prefix}multi_aspect_enabled",
+        )
+        params["multi_aspect_enabled"] = enabled
+
+        if not enabled:
+            return params
+
+        target_options = ["9:16", "16:9", "1:1"]
+        selected = st.multiselect(
+            tr("multi_aspect.targets"),
+            options=target_options,
+            default=target_options,
+            key=f"{key_prefix}multi_aspect_targets",
+            help=tr("multi_aspect.targets_help"),
+        )
+        params["multi_aspect_targets"] = selected
+
+        bg_options = ["blur", "black"]
+        params["multi_aspect_background"] = st.radio(
+            tr("multi_aspect.background"),
+            options=bg_options,
+            index=0,
+            horizontal=True,
+            format_func=lambda v: tr(f"multi_aspect.background.{v}"),
+            key=f"{key_prefix}multi_aspect_background",
+            help=tr("multi_aspect.background_help"),
+        )
+
+    return params
+
+
 def render_version_info():
     """Render version info and GitHub link"""
     with st.container(border=True):

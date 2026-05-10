@@ -995,6 +995,130 @@ class VideoService:
         # Use the filter concat (re-encode) to handle differing formats.
         return self._concat_filter(clips, output)
 
+    def export_aspect_variant(
+        self,
+        video: str,
+        output: str,
+        target_aspect: Literal["9:16", "16:9", "1:1"],
+        target_width: Optional[int] = None,
+        target_height: Optional[int] = None,
+        background: Literal["blur", "black"] = "blur",
+    ) -> str:
+        """Re-frame ``video`` into a different aspect ratio.
+
+        Strategy: scale the source to *fit* the target frame (preserving the
+        full content) and pad the empty area with either:
+
+        - ``"blur"`` (default): a blurred, scaled-up copy of the source
+          (Instagram-style "vertical letterbox"). Looks much better on
+          Reels / Shorts than black bars.
+        - ``"black"``: solid black bars.
+
+        Args:
+            video: Source video path. Audio is preserved untouched.
+            output: Output video path.
+            target_aspect: One of ``"9:16"`` (1080x1920), ``"16:9"`` (1920x1080)
+                or ``"1:1"`` (1080x1080).
+            target_width / target_height: Override the canonical target
+                dimensions for the chosen aspect.
+            background: Pad style for empty regions.
+
+        Returns:
+            Output path.
+        """
+        if not os.path.exists(video):
+            raise FileNotFoundError(f"Source video not found: {video}")
+
+        canonical = {
+            "9:16": (1080, 1920),
+            "16:9": (1920, 1080),
+            "1:1": (1080, 1080),
+        }
+        if target_aspect not in canonical:
+            raise ValueError(
+                f"Unsupported target aspect '{target_aspect}'. "
+                f"Choose from {list(canonical)}"
+            )
+        tw, th = canonical[target_aspect]
+        tw = int(target_width) if target_width else tw
+        th = int(target_height) if target_height else th
+
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+        logger.info(
+            f"📐 Exporting aspect variant {target_aspect} ({tw}x{th}, bg={background}) "
+            f"from {video} -> {output}"
+        )
+
+        try:
+            inp = ffmpeg.input(video)
+
+            # Foreground: scale source to fit target frame, preserve aspect.
+            # `force_original_aspect_ratio=decrease` ensures the source fits
+            # entirely inside the target box; remaining area gets padded.
+            fg = inp.video.filter(
+                "scale",
+                w=tw,
+                h=th,
+                force_original_aspect_ratio="decrease",
+            )
+
+            if background == "blur":
+                # Blurred background: scale source to *cover* target frame,
+                # crop to exact dimensions, gaussian-blur, then overlay fg.
+                bg = (
+                    inp.video
+                    .filter("scale", w=tw, h=th, force_original_aspect_ratio="increase")
+                    .filter("crop", w=tw, h=th)
+                    .filter("gblur", sigma=20)
+                )
+                composed = ffmpeg.overlay(
+                    bg,
+                    fg,
+                    x="(main_w-overlay_w)/2",
+                    y="(main_h-overlay_h)/2",
+                )
+            else:
+                # Black bars: pad to target dimensions on a black canvas.
+                composed = fg.filter(
+                    "pad",
+                    w=tw,
+                    h=th,
+                    x="(ow-iw)/2",
+                    y="(oh-ih)/2",
+                    color="black",
+                )
+
+            output_kwargs = {
+                "vcodec": "libx264",
+                "pix_fmt": "yuv420p",
+                "preset": "medium",
+                "crf": 20,
+                "acodec": "copy",
+            }
+
+            if self.has_audio_stream(video):
+                (
+                    ffmpeg
+                    .output(composed, inp.audio, output, **output_kwargs)
+                    .overwrite_output()
+                    .run(capture_stdout=True, capture_stderr=True)
+                )
+            else:
+                no_audio_kwargs = {k: v for k, v in output_kwargs.items() if k != "acodec"}
+                (
+                    ffmpeg
+                    .output(composed, output, **no_audio_kwargs)
+                    .overwrite_output()
+                    .run(capture_stdout=True, capture_stderr=True)
+                )
+
+            logger.success(f"Aspect variant created: {output}")
+            return output
+        except ffmpeg.Error as e:
+            error_msg = e.stderr.decode() if e.stderr else str(e)
+            logger.error(f"FFmpeg aspect-variant error: {error_msg}")
+            raise RuntimeError(f"Failed to export aspect variant: {error_msg}")
+
     def _get_unique_temp_path(self, prefix: str, original_filename: str) -> str:
         """
         Generate unique temporary file path to avoid concurrent conflicts
